@@ -1,0 +1,69 @@
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 17363 rows [00:00, 32323.02 rows/s]Downloading: 147074 rows [00:00, 292322.92 rows/s]Downloading: 236225 rows [00:00, 325023.32 rows/s]
+State saved to work/okinawa_building.parquet.state
+okinawa buildings 236225
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 14264 rows [00:00, 33993.72 rows/s]Downloading: 82257 rows [00:00, 180097.05 rows/s]Downloading: 144343 rows [00:00, 271746.73 rows/s]Downloading: 145204 rows [00:00, 209646.62 rows/s]
+State saved to work/okinawa_segment.parquet.state
+okinawa segments 145204
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 25305 rows [00:00, 66986.78 rows/s]Downloading: 42149 rows [00:00, 101341.00 rows/s]
+State saved to work/okinawa_place.parquet.state
+okinawa places 42149
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 14605 rows [00:00, 38382.62 rows/s]Downloading: 33149 rows [00:00, 83058.87 rows/s]
+State saved to work/miyako_building.parquet.state
+miyako buildings 33149
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 14525 rows [00:00, 56123.38 rows/s]Downloading: 14525 rows [00:00, 55561.57 rows/s]
+State saved to work/miyako_segment.parquet.state
+miyako segments 14525
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 432 rows [00:00, 1947.00 rows/s]Downloading: 2542 rows [00:00, 11060.42 rows/s]
+State saved to work/miyako_place.parquet.state
+miyako places 2542
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 4 rows [00:00, 11.64 rows/s]Downloading: 3121 rows [00:00, 9086.51 rows/s]Downloading: 26430 rows [00:00, 55976.21 rows/s]
+State saved to work/yaeyama_building.parquet.state
+yaeyama buildings 26430
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 12013 rows [00:00, 38844.29 rows/s]Downloading: 12013 rows [00:00, 38523.16 rows/s]
+State saved to work/yaeyama_segment.parquet.state
+yaeyama segments 12013
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 92 rows [00:00, 302.53 rows/s]Downloading: 4136 rows [00:00, 13055.79 rows/s]
+State saved to work/yaeyama_place.parquet.state
+yaeyama places 4136
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 1580 rows [00:00, 6927.69 rows/s]Downloading: 1580 rows [00:00, 6845.18 rows/s]
+State saved to work/daito_building.parquet.state
+daito buildings 1580
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 1 rows [00:00,  2.42 rows/s]Downloading: 809 rows [00:00, 1926.60 rows/s]
+State saved to work/daito_segment.parquet.state
+daito segments 809
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 79 rows [00:00, 454.79 rows/s]Downloading: 79 rows [00:00, 447.06 rows/s]
+State saved to work/daito_place.parquet.state
+daito places 79
+{
+ "height_estimated": 233797,
+ "buildings": 239360,
+ "height_from_floors": 5465,
+ "skipped_in_naha": 56353,
+ "height_recorded": 98,
+ "road_km": 22306,
+ "places_with_address": 44544,
+ "places_with_phone": 32484,
+ "places": 45403,
+ "places_low_confidence": 3503,
+ "tiles": 4293,
+ "bundles": 116,
+ "megabytes": 23.1,
+ "regions": {
+  "okinawa": {
+   "buildings": 178732,
+   "places": 39018
+  },
+  "miyako": {
+   "buildings": 32862,
+   "places": 2392
+  },
+  "yaeyama": {
+   "buildings": 26193,
+   "places": 3917
+  },
+  "daito": {
+   "buildings": 1573,
+   "places": 76
+  }
+ }
+}
