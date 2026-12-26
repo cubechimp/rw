@@ -12,13 +12,7 @@ function trafficCarGeo() {      // the kei wagon in white, so each car can be ti
   for (const x of [-.84, .84]) ps.push(part(gBox(.03, 1.02, .98), gl, { p: [x, 1.81, -.24], glow: .06 }), part(gBox(.03, 1.02, 1.14), gl, { p: [x, 1.81, .94], glow: .06 }));
   return catGeo(keiGeo(0xffffff), merge(ps));
 }
-function pedGeo() {      // one islander in a single piece; the whole body hops as it walks
-  const w = 0xffffff, dark = 0x24304a;
-  return merge([part(gSph(.34, 9, 7), w, { p: [0, .72, 0], s: [1, 1.12, 1] }), part(gSph(.4, 10, 8), w, { p: [0, 1.44, 0] }), part(gSph(.045, 5, 4), dark, { p: [-.14, 1.5, -.37] }), part(gSph(.045, 5, 4), dark, { p: [.14, 1.5, -.37] }),
-    part(gSph(.13, 6, 5), w, { p: [-.5, .8, 0] }), part(gSph(.13, 6, 5), w, { p: [.5, .8, 0] }), part(gSph(.16, 6, 5), w, { p: [-.2, .12, -.04], s: [1, .7, 1.3] }), part(gSph(.16, 6, 5), w, { p: [.2, .12, -.04], s: [1, .7, 1.3] }),
-    part(gCyl(.5, .56, .05, 10), 0xffe9a8, { p: [0, 1.8, 0] }), part(gCyl(.24, .28, .2, 8), 0xffe9a8, { p: [0, 1.9, 0] })]);      // straw hat
-}
-makeInst('car', trafficCarGeo(), CAR_N, scatterMat); makeInst('ped', pedGeo(), PED_N, scatterMat);
+makeInst('car', trafficCarGeo(), CAR_N, scatterMat); makeInst('ped', walkerGeo(), PED_N, walkerMat);
 const TRAFFIC = { cars: [], peds: [], eul: new T.Euler(0, 0, 0, 'YXZ'), pool: [], poolT: 0 };
 for (let i = 0; i < CAR_N; i++) TRAFFIC.cars.push({ car: true, r: null, wait: Math.random() * 2 });
 for (let i = 0; i < PED_N; i++) TRAFFIC.peds.push({ car: false, r: null, wait: Math.random() * 2 });
@@ -96,7 +90,7 @@ function updateTraffic(dt) {
       _m.compose(_p.set(x - OX, y, z - OZ), _q.setFromEuler(T_.eul.set(clamp(pitch, -.4, .4), -e.h, 0)), _s.set(1, 1, 1)); _m.toArray(C.mesh.instanceMatrix.array, nc * 16); C.mesh.instanceColor.array.set(e.col, nc * 3); nc++;
     } else {
       if (np >= D.cap) continue; e.ph += dt * (7 + e.v * .9); const hop = Math.abs(Math.sin(e.ph));
-      _m.compose(_p.set(x - OX, y + hop * .2 * e.size, z - OZ), _q.setFromEuler(T_.eul.set(.06, -e.h, Math.sin(e.ph) * .09)), _s.set(e.size, e.size * (1 + (hop - .5) * .12), e.size)); _m.toArray(D.mesh.instanceMatrix.array, np * 16); D.mesh.instanceColor.array.set(e.col, np * 3); np++;
+      _m.compose(_p.set(x - OX, y + hop * .07 * e.size, z - OZ), _q.setFromEuler(T_.eul.set(.06, -e.h, Math.sin(e.ph) * .05)), _s.set(e.size, e.size * (1 + (hop - .5) * .12), e.size)); _m.toArray(D.mesh.instanceMatrix.array, np * 16); D.mesh.instanceColor.array.set(e.col, np * 3); np++;
     }
   }
   if (kw) for (const [K, n] of [[kw, nw], [kt, nt]]) { K.mesh.count = n; K.mesh.instanceMatrix.needsUpdate = true; K.mesh.instanceColor.needsUpdate = true; }

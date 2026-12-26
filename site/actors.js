@@ -12,17 +12,6 @@ const LAND = {      // what you can ride on land
   kart: { label: 'Go-kart', tip: 'Low, quick and twitchy. It can bunny-hop.', max: 31, turn: 3.3, acc: 30, m: 6 },
   kei: { label: 'Kei car', tip: 'Yellow plate, right-hand drive, board on the roof.', max: 36, turn: 2.3, acc: 13, m: 7 },
 };
-function islanderParts(shirt) {      // head, body, hands and feet float apart, all glossy like Ryukyu glass
-  const dark = 0x1b2a4a, s = (r, hexc, o) => part(gSph(r, 14, 10), hexc, o);
-  return {
-    torso: merge([s(.34, shirt, { s: [1, 1.12, .92] })]),
-    head: merge([s(.4, shirt, { s: [1.06, .96, 1] }), s(.07, dark, { p: [-.15, .03, -.35], s: [.8, 1.35, .5] }), s(.07, dark, { p: [.15, .03, -.35], s: [.8, 1.35, .5] }),
-      s(.025, 0xffffff, { p: [-.13, .07, -.39], glow: 1 }), s(.025, 0xffffff, { p: [.17, .07, -.39], glow: 1 }),
-      s(.06, 0xff9db0, { p: [-.26, -.1, -.3], s: [1, .6, .5] }), s(.06, 0xff9db0, { p: [.26, -.1, -.3], s: [1, .6, .5] }),
-      ...[0, 1, 2, 3, 4].map((k) => s(.1, 0xff3b5c, { p: [.24 + Math.cos(k * 1.257) * .1, .36 + Math.sin(k * 1.257) * .1, -.08], s: [1, 1, .5], glow: .2 })), s(.05, 0xffe14a, { p: [.24, .36, -.14], glow: .6 })]),
-    hand: merge([s(.14, shirt, { s: [1, 1.15, 1] })]), foot: merge([s(.17, shirt, { s: [.92, .62, 1.45] })]),
-  };
-}
 function bikeGeo(accent) {
   const dark = 0x24304a, R = [0, 0, Math.PI / 2];
   return merge([part(gCyl(.34, .34, .06, 14), dark, { p: [0, .34, -.55], r: R }), part(gCyl(.34, .34, .06, 14), dark, { p: [0, .34, .55], r: R }),
@@ -90,37 +79,36 @@ function planeGeo(accent) {      // a small seaplane on floats
     part(gSph(1, 8, 6), w, { p: [-1.15, .22, -.1], s: [.26, .24, 1.6] }), part(gSph(1, 8, 6), w, { p: [1.15, .22, -.1], s: [.26, .24, 1.6] }),
     part(gBox(.07, .8, .07), dark, { p: [-1.15, .7, -.4] }), part(gBox(.07, .8, .07), dark, { p: [1.15, .7, -.4] }), part(gBox(.07, .8, .07), dark, { p: [-1.15, .7, .5] }), part(gBox(.07, .8, .07), dark, { p: [1.15, .7, .5] })]);
 }
-function makeIslander(colorIdx) {
-  const shirt = DATA.shirts[colorIdx % DATA.shirts.length], g = new T.Group(), G = islanderParts(shirt), parts = {};
-  for (const [n, geo] of [['torso', G.torso], ['head', G.head], ['handL', G.hand], ['handR', G.hand], ['footL', G.foot], ['footR', G.foot]]) { const m = new T.Mesh(geo, glassMat); m.frustumCulled = false; g.add(m); parts[n] = m; }
+function makeIslander(colorIdx, look) {
+  const shirt = DATA.shirts[colorIdx % DATA.shirts.length], g = new T.Group(), parts = heroParts(g, shirt, look);
   const rides = { jetski: new T.Mesh(jetskiGeo(shirt), objMat), sabani: new T.Mesh(sabaniGeo(), objMat), sup: new T.Mesh(supGeo(shirt), objMat), bike: new T.Mesh(bikeGeo(shirt), objMat), kart: new T.Mesh(kartGeo(shirt), objMat), kei: new T.Mesh(keiGeo(shirt), objMat), plane: new T.Mesh(planeGeo(shirt), objMat) };
   const prop = new T.Mesh(merge([part(gBox(1.9, .16, .05), 0x24304a), part(gBox(.16, 1.9, .05), 0x24304a)]), objMat); prop.position.set(0, .95, -2.28); prop.frustumCulled = false; rides.plane.add(prop); rides.plane.userData.prop = prop;
   for (const k of TOW_KINDS) rides[k] = new T.Mesh(towGearGeo(k, shirt), objMat);
   const glass = new T.Mesh(keiGlassGeo(), paneMat); glass.frustumCulled = false; glass.renderOrder = 6; rides.kei.add(glass);
   for (const k in rides) { rides[k].visible = false; rides[k].frustumCulled = false; g.add(rides[k]); }
-  g.userData = { parts, rides, a: { ph: 0 } }; g.scale.setScalar(PS); scene.add(g); return g;
+  g.userData = { parts, rides, a: { ph: 0 }, seed: Math.random() * 4 }; g.scale.setScalar(PS); scene.add(g); return g;
 }
 /* Emotes are a speech bubble plus a little performance. Each pose gives only the parts it moves; the rest keep idling. */
 const EMOTES = ['Haisai! 👋', 'Māsan! 😋', 'Chura! ✨', 'Nifē dēbiru 🙇', 'Kachāshī! 💃', 'Chibariyō! 💪', 'Karate! 🥋', 'Sanshin ♪ 🎶', 'Kanasandō 💗'];
 const EMOTE_WORD = ['haisai', 'maasan', 'churasan', 'nifee', 'kachashi', 'chibariyo', null, null, null], EMOTE_DUR = [2.4, 2.6, 2.4, 2.2, 6.5, 2.6, 3, 6, 2.8], USE_DUR = [0, 2.6, 3.4, 2.6];
 function emotePose(i, t) {
   const s = Math.sin, c = Math.cos, A = Math.abs;
-  if (i === 0) return { hr: [.66 + s(t * 11) * .2, 1.66, -.06], tilt: s(t * 5.5) * .1, by: .72 + A(s(t * 5.5)) * .05 };      // a big wave
+  if (i === 0) return { hr: [.66 + s(t * 11) * .2, 1.66, -.06], tilt: s(t * 5.5) * .1, by: .8 + A(s(t * 5.5)) * .03 };      // a big wave
   if (i === 1) return { hl: [-.12 + c(t * 9) * .13, .7 + s(t * 9) * .1, -.38], hr: [.2, 1.24, -.42], tilt: s(t * 4.5) * .13, hy: 1.44 + A(s(t * 9)) * .04, hrx: .1 };      // delicious: rubbing the tummy
-  if (i === 2) { const k = Math.min(1, t / 1.3), e = k * k * (3 - 2 * k); return { hl: [-.8, 1.5 + s(t * 6) * .08, -.05], hr: [.8, 1.5 - s(t * 6) * .08, -.05], yaw: e * 6.2832, whole: 1, sy: 1.12, by: .8, hy: 1.58, fl: [-.12, .12, 0], fr: [.14, .3, -.1] }; }      // beautiful: a twirl with arms wide
-  if (i === 3) { const b = s(Math.min(1, t / 2.0) * Math.PI), e = b * b * (3 - 2 * b); return { trx: -.75 * e, bz: -.1 * e, hy: 1.44 - .46 * e, hz: -.6 * e, hrx: -.9 * e, hl: [-.42, .78 - .18 * e, -.34 * e], hr: [.42, .78 - .18 * e, -.34 * e] }; }      // thank you: a deep bow
-  if (i === 4) { const q = t * 7.5, a = s(q); return { hl: [-.4 + a * .14, 1.74 + c(q) * .08, -.12 + a * .26], hr: [.4 + a * .14, 1.74 - c(q) * .08, -.12 - a * .26], fl: [-.22, .12 + Math.max(0, a) * .18, -.04], fr: [.22, .12 + Math.max(0, -a) * .18, -.04], by: .72 + A(a) * .1, hy: 1.44 + A(s(q - .5)) * .12, tilt: s(q * .5) * .16, hx: s(q * .5) * .1, trz: s(q * .5) * .16, yaw: s(t * 1.2) * .55 }; }      // kachāshī: the festival dance, hands turning overhead
-  if (i === 5) { const j = A(s(t * 8.5)); return { hr: [.36, 1.55 + j * .42, -.12], hl: [-.5, .98, -.2], by: .72 + j * .22, hy: 1.44 + j * .27, fl: [-.2, .12 + j * .2, 0], fr: [.2, .12 + j * .2, 0], sy: 1 + (j - .4) * .26 }; }      // go for it: jumping with a fist in the air
-  if (i === 6) { const q = t * 5.2, pr = Math.sqrt(Math.max(0, s(q))), pl = Math.sqrt(Math.max(0, -s(q))); return { by: .6, hy: 1.3, fl: [-.42, .12, .12], fr: [.42, .12, -.14], hl: [-.3 + pl * .14, .86 + pl * .2, -.05 - pl * .74], hr: [.3 - pr * .14, .86 + pr * .2, -.05 - pr * .74], hry: (pl - pr) * .22, trz: 0 }; }      // karate was born here: a low stance and straight punches
-  if (i === 7) { const q = t * 9; return { hl: [-.66, 1.18 + s(t * 2) * .03, -.22], hr: [.14 + s(q) * .06, .8 + s(q) * .1, -.38], tilt: s(t * 2.2) * .14, hx: s(t * 2.2) * .06, by: .72 + A(s(t * 2.2)) * .04, fl: [-.2, .12 + Math.max(0, s(t * 4.4)) * .09, 0] }; }      // playing an air sanshin
+  if (i === 2) { const k = Math.min(1, t / 1.3), e = k * k * (3 - 2 * k); return { hl: [-.8, 1.5 + s(t * 6) * .08, -.05], hr: [.8, 1.5 - s(t * 6) * .08, -.05], yaw: e * 6.2832, whole: 1, sy: 1.05, by: .84, hy: 1.5, fl: [-.12, .12, 0], fr: [.14, .3, -.1] }; }      // beautiful: a twirl with arms wide
+  if (i === 3) { const b = s(Math.min(1, t / 2.0) * Math.PI), e = b * b * (3 - 2 * b); return { trx: -.8 * e, bz: .06 * e, hy: 1.44 - .30 * e, hz: -.46 * e, hrx: -.9 * e, hl: [-.42, .78 - .18 * e, -.34 * e], hr: [.42, .78 - .18 * e, -.34 * e] }; }      // thank you: a deep bow
+  if (i === 4) { const q = t * 7.5, a = s(q); return { hl: [-.4 + a * .14, 1.74 + c(q) * .08, -.12 + a * .26], hr: [.4 + a * .14, 1.74 - c(q) * .08, -.12 - a * .26], fl: [-.22, .12 + Math.max(0, a) * .18, -.04], fr: [.22, .12 + Math.max(0, -a) * .18, -.04], by: .8 + A(a) * .05, hy: 1.44 + A(s(q - .5)) * .07, tilt: s(q * .5) * .16, hx: s(q * .5) * .1, trz: s(q * .5) * .16, yaw: s(t * 1.2) * .55 }; }      // kachāshī: the festival dance, hands turning overhead
+  if (i === 5) { const j = A(s(t * 8.5)); return { hr: [.36, 1.55 + j * .42, -.12], hl: [-.5, .98, -.2], by: .8 + j * .22, hy: 1.44 + j * .23, fl: [-.2, .12 + j * .2, 0], fr: [.2, .12 + j * .2, 0], sy: 1 + (j - .4) * .26 }; }      // go for it: jumping with a fist in the air
+  if (i === 6) { const q = t * 5.2, pr = Math.sqrt(Math.max(0, s(q))), pl = Math.sqrt(Math.max(0, -s(q))); return { by: .66, hy: 1.3, fl: [-.30, .12, .12], fr: [.30, .12, -.14], hl: [-.3 + pl * .14, .86 + pl * .2, -.05 - pl * .74], hr: [.3 - pr * .14, .86 + pr * .2, -.05 - pr * .74], hry: (pl - pr) * .22, trz: 0 }; }      // karate was born here: a low stance and straight punches
+  if (i === 7) { const q = t * 9; return { hl: [-.66, 1.18 + s(t * 2) * .03, -.22], hr: [.14 + s(q) * .06, .8 + s(q) * .1, -.38], tilt: s(t * 2.2) * .14, hx: s(t * 2.2) * .06, by: .8 + A(s(t * 2.2)) * .03, fl: [-.2, .12 + Math.max(0, s(t * 4.4)) * .09, 0] }; }      // playing an air sanshin
   const o = Math.max(0, Math.min(1, (t - .8) / .6)); return { hl: [-.1 - o * .5, 1.02 + o * .64, -.36 + o * .1], hr: [.1 + o * .5, 1.02 + o * .64, -.36 + o * .1], hy: 1.44 + o * .06, tilt: s(t * 4) * .08 * o, sy: 1 + o * .08 };      // I love you: hands on the heart, then thrown wide
 }
 function poseIslander(g, mode, craft, diving, t, speed, opt) {
   const u = g.userData, p = u.parts, a = u.a, dt = (opt && opt.dt) || .016, ride = mode === 'land' && opt && LAND[opt.ride] ? opt.ride : null, biking = ride === 'bike', air = !!(opt && opt.air), tow = mode === 'sea' && opt && TOW[opt.tow] ? opt.tow : null;
   for (const k of TOW_KINDS) u.rides[k].visible = tow === k;
   for (const k of CRAFTS) u.rides[k].visible = mode === 'sea' && k === craft && !diving && !tow; for (const k in LAND) u.rides[k].visible = ride === k; u.rides.plane.visible = mode === 'air'; if (mode === 'air') u.rides.plane.userData.prop.rotation.z = t * 38;
-  const br = Math.sin(t * 2.2) * .025; let by = .72, bz = 0, hy = 1.44, hz = 0, hx = 0, sy = 1, tilt = 0, ox = 0, trx = diving ? -1.35 : 0, trY = 0, trz = 0, hrx = diving ? -1.2 : 0, hry = 0, yaw = 0;
-  let hl = [-.52, .78, 0], hr = [.52, .78, 0], fl = [-.2, .12, 0], fr = [.2, .12, 0];
+  const br = Math.sin(t * 2.2) * .025; let smile = 0, by = .72, bz = 0, hy = 1.44, hz = 0, hx = 0, sy = 1, tilt = 0, ox = 0, trx = diving ? -1.35 : 0, trY = 0, trz = 0, hrx = diving ? -1.2 : 0, hry = 0, yaw = 0;
+  by = .8; let lean = 0, hl = [-.33, .60, -.03], hr = [.33, .60, -.03], fl = [-.12, .12, 0], fr = [.12, .12, 0];
   if (mode === 'air') { by = 1.5 + br; bz = .35; hy = by + .7; hz = bz - .04; hl = [-.3, 1.55, -.2]; hr = [.3, 1.55, -.2]; fl = [-.2, 1.1, .1]; fr = [.2, 1.1, .1]; }
   else if (diving) {      // swimming flat, kicking
     const k = Math.sin(t * 7); by = -.35; hy = -.3; hz = -.62; hl = [-.5 - Math.abs(k) * .1, -.35, -.25 + k * .3]; hr = [.5 + Math.abs(k) * .1, -.35, -.25 - k * .3]; fl = [-.16, -.35 + k * .14, .7]; fr = [.16, -.35 - k * .14, .7];
@@ -132,42 +120,50 @@ function poseIslander(g, mode, craft, diving, t, speed, opt) {
     else { by = 1.0 + br; hl = [-.42, 1.72, 0]; hr = [.42, 1.72, 0]; fl = [-.16, .44, -.3 + Math.sin(t * 1.7) * .08]; fr = [.16, .44, -.3 - Math.sin(t * 1.7) * .08]; }
     hy = by + .7 + jig * 1.5; hz = bz - .04;
   } else if (mode === 'sea' || ride) {
-    const seat = biking ? [1.2, .28] : ride === 'kart' ? [.74, .32] : ride === 'kei' ? [1.25, -.02] : craft === 'jetski' ? [.98, .45] : craft === 'sabani' ? [.8, 1.2] : [.86, .1];
+    const seat = biking ? [1.2, .28] : ride === 'kart' ? [.74, .32] : ride === 'kei' ? [1.0, -.02] : craft === 'jetski' ? [.98, .45] : craft === 'sabani' ? [.8, 1.2] : [.86, .1];
     const jig = Math.sin(t * 13) * .03 * Math.min(1, speed / 8); by = seat[0] + jig + br; bz = seat[1]; hy = by + .7 + jig * 1.6; hz = bz - .04;
     if (biking) { a.ph += dt * (2 + speed * .9); const c = Math.cos(a.ph), s = Math.sin(a.ph); hl = [-.25, 1.02, -.44]; hr = [.25, 1.02, -.44]; fl = [-.16, .36 + s * .17, .02 + c * .17]; fr = [.16, .36 - s * .17, .02 - c * .17]; }
     else if (ride === 'kart') { hl = [-.2, .92, -.3]; hr = [.2, .92, -.3]; fl = [-.26, .42, -.72]; fr = [.26, .42, -.72]; }
-    else if (ride === 'kei') { ox = .38; hl = [-.2, 1.5, -.46]; hr = [.2, 1.5, -.46]; fl = [-.15, .95, -.4]; fr = [.15, .95, -.4]; }
+    else if (ride === 'kei') { ox = .38; hl = [-.2, 1.22, -.46]; hr = [.2, 1.22, -.46]; fl = [-.15, .62, -.5]; fr = [.15, .62, -.5]; }
     else if (craft === 'sup') { const s = Math.sin(t * 2.4); hl = [-.3, 1.0 + s * .12, -.35 + s * .2]; hr = [.34, .8 - s * .12, -.2 - s * .2]; fl = [-.18, .26, .25]; fr = [.18, .26, -.1]; }
     else if (craft === 'jetski') { hl = [-.4, 1.06, -.5]; hr = [.4, 1.06, -.5]; fl = [-.42, .5, .3]; fr = [.42, .5, .3]; }
     else { hl = [-.5, .85 + br, .9]; hr = [.5, .85 + br, .9]; fl = [-.2, .5, .75]; fr = [.2, .5, .75]; }
-  } else if (mode === 'sit') { by = .42 + br; hy = 1.1 + br * 1.5; hl = [-.5, .3, -.1]; hr = [.5, .3, -.1]; fl = [-.22, .12, -.5]; fr = [.22, .12, -.5]; }
+  } else if (mode === 'sit') { by = .25 + br; hy = .89 + br * 1.5; hl = [-.32, .08, .2]; hr = [.32, .08, .2]; fl = [-.16, .12, -.5]; fr = [.16, .12, -.5]; }
   else {      // on foot: a big rolling stride. The weight swings from side to side, the head trails the body, the arms swing in high arcs
     const k = Math.min(1, speed / 3); if (speed > .3) a.ph += dt * (5.6 + speed * .62); else a.ph += (Math.round(a.ph / Math.PI) * Math.PI - a.ph) * Math.min(1, dt * 10);
     const s = Math.sin(a.ph), c = Math.cos(a.ph), hop = Math.abs(s), s2 = Math.sin(a.ph - .7), hop2 = Math.abs(s2), sway = c * .14 * k;
-    by = .72 + hop * .36 * k + br; sy = 1 + (hop - .45) * .44 * k + br; ox = sway; bz = -.1 * k; trz = -c * .24 * k; trY = s * .3 * k;
-    hy = 1.44 + hop2 * .46 * k + br * 1.6; hx = Math.cos(a.ph - .9) * .1 * k - sway * .4; hz = -.24 * k + s2 * .06 * k; tilt = Math.sin(a.ph - .5) * .22 * k; hry = -s * .14 * k;
-    fl = [-.2 - sway * .5, .12 + Math.max(0, c) * .48 * k, -s * .64 * k]; fr = [.2 - sway * .5, .12 + Math.max(0, -c) * .48 * k, s * .64 * k];
-    hl = [-.54 + Math.max(0, -s) * .22 * k - sway, .74 + Math.abs(s) * .38 * k + br, s * .74 * k]; hr = [.54 - Math.max(0, s) * .22 * k - sway, .74 + Math.abs(s) * .38 * k + br, -s * .74 * k];
+    by = .8 + hop * .20 * k - .03 * k + br; sy = 1 + (hop - .45) * .16 * k + br * .6; ox = sway * .6; bz = -.06 * k; trz = -c * .15 * k; trY = s * .34 * k; trx = -.16 * k;
+    hy = 1.44 + hop2 * .27 * k - .02 * k + br * 1.6; hx = Math.cos(a.ph - .9) * .1 * k - sway * .4; hz = -.20 * k + s2 * .03 * k; tilt = Math.sin(a.ph - .5) * .13 * k; hry = -s * .14 * k;
+    fl = [-.11 - sway * .2, .12 + Math.max(0, c) * .34 * k, -s * .52 * k]; fr = [.11 - sway * .2, .12 + Math.max(0, -c) * .34 * k, s * .52 * k];
+    hl = [-.33 + Math.max(0, -s) * .14 * k, .60 + hop * .30 * k + br, -.03 + s * .56 * k]; hr = [.33 - Math.max(0, s) * .14 * k, .60 + hop * .30 * k + br, -.03 - s * .56 * k];
     const E = opt && opt.emote;
-    if (air) { sy = 1.22; ox = 0; bz = 0; by = .8; hy = 1.62; hx = 0; hz = 0; tilt = 0; trz = trY = hry = 0; hl = [-.24, 2.0, -.06]; hr = [.24, 2.0, -.06]; fl = [-.06, .02, .02]; fr = [.15, .54, -.14]; }      // a pirouette: arms up, one foot tucked
+    if (air) { smile = 2; sy = 1.1; ox = 0; bz = 0; by = .92; hy = 1.60; trx = 0; hx = 0; hz = 0; tilt = 0; trz = trY = hry = 0; hl = [-.24, 2.0, -.06]; hr = [.24, 2.0, -.06]; fl = [-.06, .02, .02]; fr = [.15, .54, -.14]; }      // a pirouette: arms up, one foot tucked
     else if (E && speed < 1.5 && E[1] < (EMOTE_DUR[E[0]] || 0)) {      // standing still and saying something with the whole body
-      const D = EMOTE_DUR[E[0]], w = Math.min(1, E[1] * 6, (D - E[1]) * 5), q = emotePose(E[0], E[1]), mx = (a0, b0) => [lerp(a0[0], b0[0], w), lerp(a0[1], b0[1], w), lerp(a0[2], b0[2], w)];
+      smile = E[0] === 6 ? 0 : E[0] === 8 || E[0] === 2 ? 2 : (E[1] * 1.3 | 0) % 4 === 3 ? 0 : 2; const D = EMOTE_DUR[E[0]], w = Math.min(1, E[1] * 6, (D - E[1]) * 5), q = emotePose(E[0], E[1]), mx = (a0, b0) => [lerp(a0[0], b0[0], w), lerp(a0[1], b0[1], w), lerp(a0[2], b0[2], w)];
       if (q.hl) hl = mx(hl, q.hl); if (q.hr) hr = mx(hr, q.hr); if (q.fl) fl = mx(fl, q.fl); if (q.fr) fr = mx(fr, q.fr);
       if (q.by !== undefined) by = lerp(by, q.by, w); if (q.hy !== undefined) hy = lerp(hy, q.hy, w); if (q.hz !== undefined) hz = lerp(hz, q.hz, w); if (q.hx !== undefined) hx = lerp(hx, q.hx, w); if (q.bz !== undefined) bz = lerp(bz, q.bz, w);
       if (q.sy !== undefined) sy = lerp(sy, q.sy, w); if (q.tilt !== undefined) tilt = lerp(tilt, q.tilt, w); if (q.trx !== undefined) trx = q.trx * w; if (q.trz !== undefined) trz = q.trz * w; if (q.hrx !== undefined) hrx = q.hrx * w; if (q.hry !== undefined) hry = q.hry * w; if (q.yaw !== undefined) yaw = q.yaw * (q.whole ? 1 : w);
     }
   }
+  if (mode === 'air' || tow || mode === 'sea' && !diving || ride) {      // seats: the hips are lower on this body than on a ball
+    const d = tow === 'ski' || tow === 'wake' ? .10 : craft === 'sup' && mode === 'sea' && !tow ? .06 : .17; by -= d; hy -= d + .06; lean = ride === 'bike' ? -.42 : ride === 'kart' ? .12 : ride ? 0 : tow === 'ski' || tow === 'wake' ? .16 : mode === 'sea' && craft === 'jetski' && !tow ? -.50 : 0;
+    if (lean) { trx = lean; hz += Math.sin(lean) * .62; hy -= (1 - Math.cos(lean)) * .62; }
+    fl[0] *= .85; fr[0] *= .85; if (speed > 24 || tow) smile = 2;
+  }
   const Q = opt && opt.use;      // using what is in the right hand, whatever you are riding: 1 eat, 2 blow bubbles, 3 hold it up and wave
   if (Q && Q[1] < USE_DUR[Q[0]]) {
     const ut = Q[1], w = Math.min(1, ut * 7, (USE_DUR[Q[0]] - ut) * 6), bite = .5 + .5 * Math.sin(ut * 9);
     const tg = Q[0] === 1 ? [.12, hy - .34 + bite * .14, hz - .44] : Q[0] === 2 ? [.2, hy - .26, hz - .5] : [.56 + Math.sin(ut * 10) * .22, hy + .3, hz - .06];
-    hr = [lerp(hr[0], tg[0], w), lerp(hr[1], tg[1], w), lerp(hr[2], tg[2], w)]; if (Q[0] === 1) hrx += Math.sin(ut * 9) * .07 * w;
+    hr = [lerp(hr[0], tg[0], w), lerp(hr[1], tg[1], w), lerp(hr[2], tg[2], w)]; if (Q[0] === 1) { hrx += Math.sin(ut * 9) * .07 * w; smile = bite > .5 ? 3 : 2; } else smile = Q[0] === 2 ? 3 : 2;
   }
   if (opt && opt.spin) { const e = opt.spin * opt.spin * (3 - 2 * opt.spin); yaw -= e * Math.PI * 2; }      // the 360 in a jump: the rider and the ride turn together
   if (yaw) g.rotation.y += yaw;
   const sx = 1 / Math.sqrt(sy); p.torso.position.set(ox, by, bz); p.torso.scale.set(sx, sy, sx); p.torso.rotation.set(trx, trY, trz);
   p.head.position.set(ox + hx + tilt * .3, hy, hz); p.head.rotation.set(hrx, hry, tilt);
   p.handL.position.set(ox + hl[0], hl[1], hl[2]); p.handR.position.set(ox + hr[0], hr[1], hr[2]); p.footL.position.set(ox + fl[0], fl[1], fl[2]); p.footR.position.set(ox + fr[0], fr[1], fr[2]);
+  p.footL.rotation.x = mode === 'land' && !ride ? clamp((.12 - fl[1]) * 1.5, -.7, 0) : 0; p.footR.rotation.x = mode === 'land' && !ride ? clamp((.12 - fr[1]) * 1.5, -.7, 0) : 0;
+  solveBody(p, mode === 'land' && !ride, t, u.seed || 0, smile);
+  const lift = opt && opt.lift || 0, B = p.blob; B.visible = mode === 'land' || mode === 'sit'; if (B.visible) { const z = Math.max(.35, 1 - lift * .22); B.position.set(ride ? 0 : ox, .035 - lift, ride ? .05 : 0); B.scale.set((ride === 'kei' ? 2.3 : ride === 'kart' ? 1.9 : ride ? 1 : .95) * z, 1, (ride === 'kei' ? 4.1 : ride === 'kart' ? 2.6 : ride ? 2.3 : .95) * z); }
 }
 
 /* text sprites */
@@ -316,7 +312,7 @@ function upsertRemote(id, s) {
   let r = remotes.get(id);
   if (!r || r.color !== s.c || r.nk !== s.nk) {
     if (r) { r.g.removeFromParent(); r.label.removeFromParent(); }
-    r = { g: makeIslander(s.c), label: textSprite([nickOf(s.n)], { w: 384, h: 96, stroke: '#8fe01f' }), color: s.c, nk: s.nk, x: s.x, z: s.z, y: s.y, h: s.h, bubble: null, et: 0, j: s.j, u: s.u, spinT: 9, useAt: -99, use: 0, emoteAt: -99, e: 0 };
+    r = { g: makeIslander(s.c, s.l), label: textSprite([nickOf(s.n)], { w: 384, h: 96, stroke: '#8fe01f' }), color: s.c, nk: s.nk, x: s.x, z: s.z, y: s.y, h: s.h, bubble: null, et: 0, j: s.j, u: s.u, spinT: 9, useAt: -99, use: 0, emoteAt: -99, e: 0 };
     scene.add(r.label); remotes.set(id, r);
   }
   r.tx = s.x; r.tz = s.z; r.ty = s.y; r.th = s.h; r.mode = s.m === 5 ? 'air' : s.m === 0 || s.m === 4 || (s.m >= 6 && s.m <= 8) ? 'land' : 'sea'; r.ride = s.m === 4 ? 'bike' : s.m === 6 ? 'kart' : s.m === 7 ? 'kei' : null; r.in = s.m === 8 ? s.i : 0; r.tow = s.m >= 9 ? TOW_KINDS[s.m - 9] : null; r.tix = s.ix; r.tiz = s.iz; r.craft = CRAFTS[clamp(s.m - 1, 0, 2)] || 'jetski'; r.diving = !!s.d; r.name = nickOf(s.n);

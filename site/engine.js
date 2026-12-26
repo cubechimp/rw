@@ -152,7 +152,7 @@ const renderer = new T.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreferen
 renderer.outputColorSpace = T.LinearSRGBColorSpace;
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 2));
 const scene = new T.Scene();
-const camera = new T.PerspectiveCamera(62, 1, 1.0, 46000);      // a 1 m near plane keeps depth sharp enough that close walls don't flicker
+const camera = new T.PerspectiveCamera(62, 1, 1.0, 5000);      // a 1 m near plane keeps depth sharp enough that close walls don't flicker
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
@@ -165,6 +165,7 @@ const U = {
   uFogCol: { value: new T.Vector3(1, .7, .4) }, uGlowCol: { value: new T.Vector3(1, .6, .3) },
   uFogDist: { value: 14000 }, uTime: { value: 0 }, uNight: { value: 0 }, uUnder: { value: 0 },
   uRing: { value: new T.Vector3(0, 0, 1400) }, uKit: { value: new T.Vector3(0, 0, 0) },
+  uWT: { value: RW_TEX.water }, uGT: { value: RW_TEX.ground },
 };
 const GL_COMMON = `
 uniform vec3 uSunDir,uSunCol,uAmbSky,uAmbGnd,uFogCol,uGlowCol;
@@ -175,18 +176,21 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(hsh(i),hsh(i+vec2(1.,0.)),f.x),mix(hsh(i+vec2(0.,1.)),hsh(i+vec2(1.,1.)),f.x),f.y);}
 vec3 fogged(vec3 c,vec3 wpos){
   vec3 v=wpos-cameraPosition;float d=length(v);
-  float q=d/uFogDist;float f=1.-exp(-q*q);
+  float q=d/uFogDist;float f=1.-exp(-q*q*q);
   float s=pow(max(dot(normalize(v.xz+vec2(1e-4)),normalize(uSunDir.xz)),0.),6.);
   return mix(c,mix(uFogCol,uGlowCol,s*.5*(1.-uUnder)),f);
 }`;
+const WAVES = [[.80, .60, .105, .62, .75, 1.7], [.42, .908, .19, .36, 1.1, 1.9], [.97, -.24, .33, .20, 1.55, 2.2], [-.30, .954, .60, .09, 2.2, 2]];      // direction x z, frequency, height, speed, sharpness of the crest
 const GL_WAVE = `
-vec3 wave(vec2 p,float t){float h=0.;vec2 d=vec2(0.);float ph;
-  ph=(p.x*.80+p.y*.60)*.18+t*.9; h+=.26*sin(ph); d+=.26*.18*cos(ph)*vec2(.80,.60);
-  ph=(-p.x*.50+p.y*.86)*.30+t*1.2; h+=.14*sin(ph); d+=.14*.30*cos(ph)*vec2(-.50,.86);
-  ph=(p.x*.95-p.y*.31)*.52+t*1.7; h+=.07*sin(ph); d+=.07*.52*cos(ph)*vec2(.95,-.31);
-  return vec3(h,d);}`;
+vec3 wave(vec2 p,float t){vec3 r=vec3(0.);float a,b;
+${WAVES.map((w) => { const f = (v) => v.toFixed(4); return `  a=(p.x*${f(w[0])}+p.y*${f(w[1])})*${f(w[2])}+t*${f(w[4])};b=.5+.5*sin(a);r+=vec3(${f(w[3])}*(2.*pow(b,${f(w[5])})-.8),${f(w[3] * w[5] * w[2])}*pow(b,${f(w[5] - 1)})*cos(a)*vec2(${f(w[0])},${f(w[1])}));`; }).join('\n')}
+  return r;}
+float swell(float s){return mix(.92,.16,smoothstep(.05,.75,s));}      // open sea rolls, the lagoon behind the reef is calm
+`;
 function waveH(rx, rz, t) {      // must match GL_WAVE, render coords
-  return .26 * Math.sin((rx * .80 + rz * .60) * .18 + t * .9) + .14 * Math.sin((-rx * .50 + rz * .86) * .30 + t * 1.2) + .07 * Math.sin((rx * .95 - rz * .31) * .52 + t * 1.7);
+  const a = rHh, b = rS, c = rL; sampleR(rx + OX, rz + OZ); const amp = lerp(.92, .16, smooth(.05, .75, rS)); rHh = a; rS = b; rL = c; let h = 0;
+  for (const w of WAVES) h += w[3] * (2 * Math.pow(.5 + .5 * Math.sin((rx * w[0] + rz * w[1]) * w[2] + t * w[4]), w[5]) - .8);
+  return h * amp;
 }
 
 function objMaterial(ringCut) {
@@ -234,7 +238,7 @@ const skyU = { uZen: { value: new T.Vector3() }, uMid: { value: new T.Vector3() 
 const sky = new T.Mesh(new T.SphereGeometry(900, 24, 16), new T.ShaderMaterial({
   uniforms: Object.assign({}, U, skyU), side: T.BackSide, depthTest: false, depthWrite: false,
   vertexShader: `varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}`,
-  fragmentShader: `varying vec3 vDir;uniform vec3 uZen,uMid,uHor,uCloud,uDiscA,uDiscB,uSkySun;uniform float uSunSize,uStripe;${GL_COMMON}
+  fragmentShader: `varying vec3 vDir;uniform vec3 uZen,uMid,uHor,uCloud,uDiscA,uDiscB,uSkySun;uniform float uSunSize,uStripe;uniform sampler2D uWT;${GL_COMMON}
     void main(){
       vec3 d=normalize(vDir);float h=d.y;
       vec3 c=mix(uHor,uMid,smoothstep(0.,.2,h));c=mix(c,uZen,smoothstep(.14,.62,h));
@@ -242,9 +246,11 @@ const sky = new T.Mesh(new T.SphereGeometry(900, 24, 16), new T.ShaderMaterial({
       float sd=dot(d,uSkySun);
       c+=uGlowCol*(pow(max(sd,0.),28.)*.5+pow(max(sd,0.),5.)*.2);
       vec2 p=d.xz/(max(h,0.)+.16)*.9+uTime*vec2(.006,.002);
-      float n=vn(p*1.3)*.55+vn(p*2.9+3.1)*.3+vn(p*6.3)*.15;
-      float cl=smoothstep(.5,.7,n)*smoothstep(.015,.14,h);
-      c=mix(c,mix(uCloud,vec3(1.),.4*max(sd,0.)),cl*.82);
+      vec2 cq=p*.105;float n=texture2D(uWT,cq).b*.72+texture2D(uWT,cq*3.1+.37).b*.28;
+      vec2 cs=normalize(uSkySun.xz+1e-4)*.022;float n2=texture2D(uWT,cq+cs).b*.72+texture2D(uWT,(cq+cs)*3.1+.37).b*.28;
+      float cl=smoothstep(.56,.66,n)*smoothstep(.02,.12,h);      // puffy, with a lit side and a blue underside
+      vec3 cc=mix(mix(uCloud,uMid,.42),mix(uCloud,vec3(1.),.4*max(sd,0.)),smoothstep(-.10,.16,n-n2+(n-.62)*.25));
+      c=mix(c,cc,cl*.94);
       float ang=acos(clamp(sd,-1.,1.));
       float disc=1.-smoothstep(uSunSize*.96,uSunSize,ang);
       float yy=(d.y-uSkySun.y)/uSunSize;
@@ -275,8 +281,8 @@ function updateShore(x, z, force) {
 }
 function shoreRectSync() { waterU.uShoreRect.value.set(RX0 + (shoreI - SHORE_N / 2) * RPX - OX, RZ0 + (shoreJ - SHORE_N / 2) * RPX - OZ, SHORE_N * RPX); }
 function discGeo() {
-  const rings = 78, segs = MOBILE ? 40 : 56, pos = [0, 0, 0], idx = [];
-  for (let k = 0; k < rings; k++) { const r = 3 * Math.pow(1.132, k); for (let s = 0; s < segs; s++) { const a = s / segs * Math.PI * 2; pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); } }
+  const rings = MOBILE ? 92 : 124, segs = MOBILE ? 64 : 104, gr = MOBILE ? 1.077 : 1.0565, pos = [0, 0, 0], idx = [];
+  for (let k = 0; k < rings; k++) { const r = 1.8 * Math.pow(gr, k) * (k === rings - 1 ? 2 : 1); for (let s = 0; s < segs; s++) { const a = s / segs * Math.PI * 2; pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); } }
   for (let s = 0; s < segs; s++) idx.push(0, 1 + (s + 1) % segs, 1 + s);
   for (let k = 0; k < rings - 1; k++) for (let s = 0; s < segs; s++) {
     const a = 1 + k * segs + s, b = 1 + k * segs + (s + 1) % segs, c = a + segs, d = b + segs; idx.push(a, b, c, b, d, c);
@@ -285,36 +291,42 @@ function discGeo() {
 }
 const water = new T.Mesh(discGeo(), new T.ShaderMaterial({
   uniforms: Object.assign({}, U, waterU), transparent: true, depthWrite: false, side: T.DoubleSide,
-  vertexShader: `varying vec3 vW;varying float vFade;uniform float uTime;${GL_WAVE}
-    void main(){vec4 w=modelMatrix*vec4(position,1.);vFade=1.-smoothstep(220.,900.,length(position.xz));
-      w.y+=wave(w.xz,uTime).x*vFade;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-  fragmentShader: `varying vec3 vW;varying float vFade;uniform sampler2D uShore;uniform vec3 uShoreRect,uShallow,uDeep,uHor,uMid;${GL_COMMON}${GL_WAVE}
+  vertexShader: `varying vec3 vW;varying float vFade;varying float vS;uniform float uTime;uniform sampler2D uShore;uniform vec3 uShoreRect;${GL_WAVE}
+    void main(){vec4 w=modelMatrix*vec4(position,1.);vFade=1.-smoothstep(140.,620.,length(position.xz));
+      vS=texture2D(uShore,(w.xz-uShoreRect.xy)/uShoreRect.z).r;w.y+=wave(w.xz,uTime).x*vFade*swell(vS);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader: `varying vec3 vW;varying float vFade;varying float vS;uniform sampler2D uShore,uWT;uniform vec3 uShoreRect,uShallow,uDeep,uHor,uMid;${GL_COMMON}${GL_WAVE}
     void main(){
-      vec2 suv=(vW.xz-uShoreRect.xy)/uShoreRect.z;
-      float s=texture2D(uShore,suv).r*step(0.,suv.x)*step(suv.x,1.)*step(0.,suv.y)*step(suv.y,1.);
+      vec2 suv=(vW.xz-uShoreRect.xy)/uShoreRect.z;float s=texture2D(uShore,suv).r,sw=swell(s),t=uTime;
       float rd=distance(vW.xz,uRing.xy);float dc=distance(vW,cameraPosition);
-      vec3 wv=wave(vW.xz,uTime);
-      vec2 rp=vW.xz*.9;float t=uTime;float rf=1.-smoothstep(50.,420.,dc);
-      vec2 rip=vec2(cos(rp.x*1.7+t*1.9)+cos(rp.x*.8-rp.y*1.3+t*1.3),cos(rp.y*1.5-t*1.6)+cos(rp.y*.9+rp.x*1.1+t*1.1))*.04*rf;
-      vec3 n=normalize(vec3(-wv.y*vFade-rip.x,1.,-wv.z*vFade-rip.y));
+      vec3 wv=wave(vW.xz,t);vec2 p=vW.xz;
+      vec4 a=texture2D(uWT,p*vec2(.030,.044)+t*vec2(.016,.021)),b=texture2D(uWT,p.yx*vec2(.083,.061)+t*vec2(-.027,.019)),c=texture2D(uWT,p*.0105+t*vec2(.004,.006));
+      float dt=1.-smoothstep(60.,420.,dc);vec2 chop=((a.rg-.5)*1.5+(b.gr-.5)*.95*dt+(c.rg-.5)*.7)*mix(1.,.45,s);
+      vec3 n=normalize(vec3(-wv.y*sw*1.25-chop.x,1.,-wv.z*sw*1.25-chop.y));
       vec3 V=normalize(cameraPosition-vW);
-      float lum=dot(uAmbSky,vec3(.33));
-      vec3 body=mix(uDeep,uShallow,smoothstep(.03,.85,s))*mix(vec3(1.),uAmbSky/lum,.35)*clamp(lum*1.3+.15,0.,.98);
+      float lum=dot(uAmbSky,vec3(.33)),lit=clamp(lum*1.3+.15,0.,.98);
+      vec3 tint=mix(vec3(1.),uAmbSky/lum,.35)*lit;
+      float rise=wv.x*sw;      // light shines through the tops of the swell, the troughs stay dark
+      vec3 body=mix(uDeep,uShallow,smoothstep(.05,.9,s));
+      body=mix(body*(.80+.10*a.b),mix(body,uShallow,.55)*1.04,smoothstep(-.25,1.05,rise+(a.b-.5)*.8+chop.x*.35));
+      body*=tint;
       if(!gl_FrontFacing){gl_FragColor=vec4(mix(body*1.5,vec3(1.),.25),.5);return;}
       float fres=.03+.97*pow(1.-max(dot(n,V),0.),5.);
       vec3 R=reflect(-V,n);R.y=abs(R.y);
-      vec3 skyc=mix(uHor,uMid,smoothstep(0.,.4,R.y))+uGlowCol*pow(max(dot(R,uSunDir),0.),18.)*.7;
-      vec3 col=mix(body,skyc,fres*.72);
+      vec3 skyc=mix(uHor,uMid,smoothstep(0.,.45,R.y))+uGlowCol*pow(max(dot(R,uSunDir),0.),18.)*.6;
+      vec3 col=mix(body,skyc,fres*.62);
       float sr=max(dot(R,uSunDir),0.);
-      col+=uSunCol*pow(sr,160.)*1.5;
-      vec2 sg=vW.xz*5.;float sp=step(.987,hsh(floor(sg)+floor(uTime*2.5)))*smoothstep(.5,.1,length(fract(sg)-.5));
-      col+=sp*(.35+pow(sr,2.))*rf*1.6;
-      float band=smoothstep(.15,.21,s)*smoothstep(.31,.24,s);
-      float fn=vn(vW.xz*.11+vec2(uTime*.22,0.))*vn(vW.xz*.45-vec2(0.,uTime*.35));
-      col=mix(col,uAmbSky+uSunCol*.6,band*smoothstep(.14,.36,fn)*.9);
+      col+=uSunCol*(smoothstep(.955,.985,sr)*1.05+pow(sr,24.)*.16);      // crisp sun glints
+      float tw=smoothstep(.70,.80,a.g*.55+b.r*.55+.04*sin(t*3.+p.x))*dt;col+=(uSunCol+uAmbSky*.4)*tw*.5*(.35+.65*sr);
+      float lace=texture2D(uWT,p*vec2(.052,.075)+chop*.05+t*vec2(.007,.005)).a,lace2=texture2D(uWT,p*.021-t*vec2(.004,.006)).a;
+      float crest=smoothstep(.55,1.65,rise+(c.b-.5)*1.7+(a.b-.5)*.8);float frag=texture2D(uWT,p*vec2(.11,.19)+t*vec2(.02,.012)).b;      // white caps where the swell peaks, lace trailing off them
+      float cap=smoothstep(.50,.62,crest*(.55+lace*.55+(frag-.5)*1.1))*smoothstep(.45,.2,s);
+      float trail=smoothstep(.45,.9,lace)*smoothstep(.10,.6,crest)*.42*smoothstep(.45,.2,s);
+      float band=smoothstep(.13,.21,s)*smoothstep(.36,.25,s);float reef=band*smoothstep(.40,.72,lace*.55+lace2*.4+(c.b-.4)*.7+.22*sin(t*.7+s*40.));
+      vec3 white=(uAmbSky*.88+uSunCol*(.42+.5*max(dot(n,uSunDir),0.)))*vec3(.96,1.,1.02);
+      float foam=clamp(max(cap,trail)+reef*.9,0.,1.)*(1.-smoothstep(300.,700.,dc));col=mix(col,min(white,vec3(1.)),foam*.94);
       float near=1.-smoothstep(uRing.z*.5,uRing.z*.93,rd);
-      float a=clamp(mix(1.,mix(.5,.92,fres)+(1.-s)*.34,near),0.,1.);
-      gl_FragColor=vec4(fogged(col,vW),a);
+      float al=clamp(mix(1.,mix(.42,.94,fres)+(1.-s)*.5,near)+foam,0.,1.);
+      gl_FragColor=vec4(fogged(col,vW),al);
     }`,
 }));
 water.renderOrder = 5; water.frustumCulled = false; scene.add(water);
@@ -333,18 +345,28 @@ deepPlane.position.y = -27; deepPlane.frustumCulled = false; scene.add(deepPlane
 function terrainMat(far) {
   return new T.ShaderMaterial({
     uniforms: Object.assign({ uFar: { value: far ? 1 : 0 }, uShallow: waterU.uShallow, uDeep: waterU.uDeep }, U),
-    vertexShader: `attribute vec3 aCol;attribute float aTown;varying vec3 vCol,vN,vW;varying float vTown;
-      void main(){vCol=aCol;vN=normal;vTown=aTown;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `varying vec3 vCol,vN,vW;varying float vTown;uniform float uFar;uniform vec3 uShallow,uDeep;
+    vertexShader: `attribute vec3 aCol,aMix;attribute float aTown;varying vec3 vCol,vN,vW,vMix;varying float vTown;
+      void main(){vCol=aCol;vMix=aMix;vN=normal;vTown=aTown;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader: `varying vec3 vCol,vN,vW,vMix;varying float vTown;uniform float uFar;uniform vec3 uShallow,uDeep;uniform sampler2D uGT,uWT;
       #ifdef HAS_ROAD
       uniform sampler2D uRoad,uCover;uniform vec3 uRoadRect;uniform float uPx;
       #endif
       ${GL_COMMON}
+      float grid(vec2 p,float w){vec2 d=abs(fract(p-.5)-.5),f=fwidth(p)+1e-4;vec2 l=1.-smoothstep(vec2(w),vec2(w)+f*1.2,d);return max(l.x,l.y)*clamp(1.4-2.2*max(f.x,f.y),0.,1.);}      // thin joints that fade out before they shimmer
+      vec3 turf(vec3 base,vec4 g,vec4 g2,float nr){      // brushed grass: broad light and dark patches, blades up close
+        float pt=smoothstep(.38,.62,g2.a*.75+g.a*.25);vec3 c=mix(base*vec3(.76,.88,.82),base*vec3(1.10,1.06,.90),pt);
+        return c*(1.-.20*nr*(1.-g.r))*(1.+.10*nr*smoothstep(.75,1.,g.r));}
       void main(){
         float rd=distance(vW.xz,uRing.xy);
         if(uFar>.5){if(rd<uRing.z)discard;}else{if(rd>uRing.z+45.)discard;}
         vec3 n=normalize(vN);float dl=max(dot(n,uSunDir),0.);float hemi=n.y*.5+.5;
-        vec3 col=vCol*(.92+.16*vn(vW.xz*.3));
+        float dc=distance(vW,cameraPosition),nr=1.-smoothstep(18.,90.,dc);
+        vec4 g=texture2D(uGT,vW.xz*.41),g2=texture2D(uGT,vW.zx*.021+.3),g3=texture2D(uGT,vW.xz*1.1);
+        vec3 col=vCol*(.90+.20*g2.a);
+        col=mix(col,turf(vCol,g,g2,nr),vMix.x);
+        float rip=sin(vW.x*2.1+vW.z*3.4+g2.a*16.+g.a*5.);      // wind ripples in the sand
+        vec3 snd=vCol*(.93+.10*g2.a+.055*rip*nr*(1.-abs(n.x)))*(1.+(g3.g-.5)*.16*nr);col=mix(col,snd,vMix.y);
+        float st=texture2D(uGT,vec2(vW.x+vW.z,vW.y*3.2)*.05).a;vec3 rk=vCol*(.66+.5*st)*(.62+.38*mix(1.,g.b,.9))*(.92+.16*g3.g*nr);col=mix(col,rk,vMix.z);
         if(vTown>.2&&uFar<.5){vec2 g=min(fract(vW.xz/64.),1.-fract(vW.xz/64.))*64.;float rd2=min(g.x,g.y);
           float road=(1.-smoothstep(2.6,3.4,rd2))*smoothstep(.2,.32,vTown);
           float dash=step(.5,fract(max(g.x,g.y)/8.))*(1.-smoothstep(.12,.3,rd2));
@@ -352,27 +374,36 @@ function terrainMat(far) {
         #ifdef HAS_ROAD
         {vec2 ruv=(vW.xz-uRoadRect.xy)/uRoadRect.z;vec2 e=vec2(uPx*.9,0.);
           vec2 mk=(texture2D(uRoad,ruv).rg*2.+texture2D(uRoad,ruv+e.xy).rg+texture2D(uRoad,ruv-e.xy).rg+texture2D(uRoad,ruv+e.yx).rg+texture2D(uRoad,ruv-e.yx).rg)/6.;float rr=mk.r;
-          float nr=1.-smoothstep(25.,70.,distance(vW,cameraPosition)),g1=vn(vW.xz*.35),g2=vn(vW.xz*2.7);
-          vec4 cv=texture2D(uCover,ruv);float jit=(g1-.5)*.5;
-          vec3 pave=vec3(.63,.62,.58)*(.88+.2*g1);pave*=1.-.1*nr*step(.965,max(fract(vW.x*.5),fract(vW.z*.5)));
-          vec3 gc=mix(col,pave,cv.a*.85);gc=mix(gc,vec3(.52,.76,.36)*(.86+.28*g2),smoothstep(.35,.62,cv.r+jit));gc=mix(gc,vec3(.33,.58,.30)*(.8+.35*g2),smoothstep(.35,.62,cv.g+jit));gc=mix(gc,vec3(.78,.62,.44)*(.88+.22*g2),smoothstep(.4,.65,cv.b+jit));
+          float g1=g2.a;vec4 cv=texture2D(uCover,ruv);float jit=(g1-.5)*.5+(g.r-.5)*.14;
+          float grain=(g3.g-.5)*nr,stain=smoothstep(.45,.75,g.a);
+          vec3 pave=vec3(.66,.645,.60)*(.88+.18*g1)*(1.+grain*.14)*(1.-.07*stain);pave*=1.-.10*grid(vW.xz*.5,.006);
+          vec3 gc=mix(col,pave,cv.a*.85);
+          gc=mix(gc,turf(vec3(.50,.66,.36),g,g2,nr),smoothstep(.60,.72,g1+(g.r-.5)*.10)*(1.-smoothstep(.02,.2,mk.r+mk.g))*.85);      // weeds and scrub on bare lots
+          gc=mix(gc,turf(vec3(.47,.74,.32),g,g2,nr),smoothstep(.38,.56,cv.r+jit));gc=mix(gc,turf(vec3(.33,.58,.28),g,g2,nr),smoothstep(.38,.56,cv.g+jit));
+          gc=mix(gc,vec3(.76,.60,.42)*(.86+.2*g1)*(.80+.20*g.b)*(1.+grain*.2),smoothstep(.4,.6,cv.b+jit));
           col=mix(col,gc,smoothstep(.4,1.2,vW.y));
-          vec3 walk=vec3(.72,.70,.66)*(.93+.12*g1);walk*=1.-.13*nr*step(.92,max(fract(vW.x*1.6),fract(vW.z*1.6)));
-          float road=smoothstep(.46,.54,rr);vec3 tar=vec3(.33,.335,.36)*(.86+.2*vn(vW.xz*.16)+.1*g2*nr);tar=mix(tar,tar*.86,smoothstep(.62,.66,vn(vW.xz*.09+31.)));
+          vec2 bk=vW.xz*vec2(2.4,4.8);bk.x+=.5*mod(floor(bk.y),2.);float bh=hsh(floor(bk));      // brick-laid pavers, each its own shade
+          vec3 walk=mix(vec3(.74,.70,.64),vec3(.70,.70,.69),smoothstep(.35,.65,g1));walk*=1.+(bh-.5)*.13*nr+grain*.10;walk=mix(walk,walk*vec3(1.05,.93,.86),step(.86,bh)*nr*.6);walk*=1.-.20*grid(bk,.035);
+          float road=smoothstep(.46,.54,rr);
+          vec3 tar=mix(vec3(.265,.28,.325),vec3(.35,.36,.39),smoothstep(.3,.7,g1))*(1.+grain*.34);tar*=1.-.10*smoothstep(.6,.64,texture2D(uGT,vW.xz*.045+.6).a);tar*=1.-.30*nr*(1.-smoothstep(.0,.12,texture2D(uGT,vW.xz*.034).b))*smoothstep(.55,.7,g1);
           float side=smoothstep(.42,.58,mk.r+mk.g);col=mix(col,walk,side);
-          col=mix(col,vec3(.60,.60,.59),smoothstep(.24,.34,rr)*smoothstep(.1,.3,mk.g)*(1.-road));col=mix(col,tar,road);tar*=.82;col=mix(col,tar,smoothstep(.46,.54,rr)*(1.-smoothstep(.62,.8,rr))*.5);}
+          col=mix(col,vec3(.66,.655,.64),smoothstep(.24,.34,rr)*smoothstep(.1,.3,mk.g)*(1.-road));col=mix(col,tar,road);tar*=.80;col=mix(col,tar,smoothstep(.46,.54,rr)*(1.-smoothstep(.62,.8,rr))*.5);}
         #endif
         vec3 lit=col*(mix(uAmbGnd,uAmbSky,hemi)+uSunCol*dl);
         if(vW.y<.7&&uFar<.5){
-          vec2 p=vW.xz*.5;float t=uTime*.9;
-          float c=sin(p.x+t+sin(p.y*1.3-t*.7))*sin(p.y*1.1-t*.8+sin(p.x*.9+t*.5));
-          c=pow(.5+.5*c,5.)*smoothstep(.05,-.5,vW.y)*(1.-clamp(-vW.y/9.,0.,1.));
-          lit+=uSunCol*c*.55;
-          float wob=.13*sin(uTime*1.2+vn(vW.xz*.07)*6.28);
-          float f=smoothstep(.34,.02,abs(vW.y-.03-wob))*(.5+.5*vn(vW.xz*1.6+uTime*.3));
-          lit=mix(lit,uAmbSky+uSunCol*.7,f*.85);
+          float dp=-vW.y,wetb=.13*sin(uTime*1.1+g2.a*7.);
+          float wet=smoothstep(.62,.12,vW.y)*vMix.y;lit*=1.-.24*wet;      // wet sand is darker and mirrors the sky
+          {vec3 Vv=normalize(cameraPosition-vW);lit=mix(lit,uFogCol,wet*smoothstep(.45,.0,vW.y)*pow(1.-max(dot(n,Vv),0.),3.)*.75);}
+          float c1=texture2D(uWT,vW.xz*.085+uTime*vec2(.012,.009)).a,c2=texture2D(uWT,vW.zx*.071-uTime*vec2(.010,.013)).a;      // sunlight dancing on the bottom
+          lit+=uSunCol*smoothstep(.10,.62,min(c1,c2)*1.7)*smoothstep(.05,.6,dp)*(1.-clamp(dp/10.,0.,1.))*.62;
+          float lc=texture2D(uWT,vW.xz*.16+uTime*vec2(.01,-.012)).a*.6+texture2D(uWT,vW.xz*.38).a*.4;
+          float ln=dp+wetb,ph=fract(ln*.62-uTime*.085+g2.a*.8),set=smoothstep(.0,.06,ph)*smoothstep(.55,.06,ph);      // sets of small waves running up the beach
+          float ed=smoothstep(.20,.02,abs(ln+.02));      // the edge of the water itself
+          float f=max(ed*(.55+.6*lc),set*smoothstep(.14,.62,lc)*smoothstep(2.3,.3,dp)*smoothstep(-.05,.12,dp));
+          vec3 fw=min(uAmbSky+uSunCol*.7,vec3(1.));
           if(vW.y<0.){float dep=-vW.y;float lum=min(dot(uAmbSky,vec3(.33))*1.3+.15,.98);
             lit=mix(lit,mix(uShallow,uDeep,smoothstep(2.5,15.,dep))*lum,(1.-exp(-dep*.42))*.92);}
+          lit=mix(lit,fw,clamp(f,0.,1.)*.92);
         }
         gl_FragColor=vec4(fogged(lit,vW),1.);
       }`,
@@ -383,7 +414,7 @@ const nearMat = terrainMat(false), farMat = terrainMat(true);
 /* ---------------- moods ---------------- */
 const MOODS = [
   { name: 'Aero noon', jp: '真昼', zen: 0x0f6fe6, mid: 0x4ab8ff, hor: 0xcdf3ff, cloud: 0xffffff, glow: 0xfff3c4, discA: 0xffffff, discB: 0xfff6c8,
-    el: .95, size: .045, stripe: 0, amb: [.58, .66, .80], gnd: [.44, .50, .42], sun: [.60, .58, .50], shallow: 0x3df5d6, deep: 0x0a62cf, night: 0, fog: 16000 },
+    el: .95, size: .045, stripe: 0, amb: [.58, .66, .80], gnd: [.44, .50, .42], sun: [.60, .58, .50], shallow: 0x3fe3d0, deep: 0x0c7793, night: 0, fog: 16000 },
   { name: 'Sunset', jp: '夕焼け', zen: 0x3a2fa3, mid: 0xff5c9c, hor: 0xffc063, cloud: 0xffa3b8, glow: 0xff9a4a, discA: 0xfff2a8, discB: 0xff4f9a,
     el: .10, size: .105, stripe: 1, amb: [.66, .50, .68], gnd: [.56, .40, .44], sun: [1.12, .70, .42], shallow: 0x58efd0, deep: 0x2b3fa6, night: .28, fog: 13000 },
   { name: 'Neon dusk', jp: '宵', zen: 0x08093a, mid: 0x47228f, hor: 0xff4f9b, cloud: 0x6d3aa8, glow: 0xff3f9a, discA: 0xff8ac0, discB: 0xff2f8a,
@@ -445,9 +476,13 @@ function palmGeo() {
   }
   return merge(ps);
 }
+function puff(r, hexc, o) {      // a leafy blob: shaded as if round, a little darker underneath
+  const g = new T.IcosahedronGeometry(1, MOBILE ? 0 : 1), a = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), k = 1 + (hash(Math.round(x * 9), Math.round(z * 9), Math.round(y * 9)) - .5) * .22; n.setXYZ(i, x, y, z); a.setXYZ(i, x * r * k, y * r * k, z * r * k); }
+  return part(g, hexc, o);
+}
 function treeGeo() {
-  return merge([part(gTube(.28, .42, 2.6, 5), 0x7d6248, { p: [0, 1.3, 0] }), part(gIco(2.3), 0x2f9e58, { p: [0, 3.8, 0], s: [1.25, .8, 1.25] }),
-    part(gIco(1.5), 0x4fc35a, { p: [1.1, 4.9, .4], s: [1.1, .8, 1.1] })]);
+  const g = merge([part(gTube(.24, .42, 2.8, 6), 0x7d6248, { p: [0, 1.4, 0] }), puff(1.9, 0x3a9a4c, { p: [-.5, 3.7, .2], s: [1.25, .85, 1.2] }), puff(1.5, 0x4fb552, { p: [1.0, 4.4, -.3], s: [1.15, .85, 1.1] }), puff(1.15, 0x66c75a, { p: [-.2, 5.1, -.2], s: [1.1, .8, 1.1] })]);
+  const p = g.attributes.position, c = g.attributes.aCol; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < 2.6) continue; const k = lerp(.72, 1.08, clamp((y - 2.4) / 3.2, 0, 1)); c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); } return g;
 }
 function houseGeo() {       // low concrete house, red akagawara hip roof, a shisa on top
   const pl = (w, h) => new T.PlaneGeometry(w, h);
@@ -475,24 +510,24 @@ const INST_TYPES = ['palm', 'tree', 'house', 'tower', 'orb'];
 /* ---------------- terrain chunks ---------------- */
 const WS = 1, PS = 1 / WS;      // world scale: 1 is true scale. At .5 everything that is yours is drawn twice as big and moves twice as fast, which halves every distance
 const VIEW = MOBILE ? 480 : 600;      // how far you can see, in metres: haze hides everything beyond it
-const CS = 384, NS = 24, FS = 3072, NEAR_R = 2, FAR_R = 1;
+const CS = 384, NS = 24, FS = 3072, NEAR_R = 2, FAR_R = -1;      // FAR_R -1: nothing is built beyond the haze
 U.uRing.value.z = NEAR_R * CS - 110;
 const gridIndex = (() => { const a = []; const w = NS + 1; for (let j = 0; j < NS; j++) for (let i = 0; i < NS; i++) { const p = j * w + i; a.push(p, p + w, p + 1, p + 1, p + w, p + w + 1); } return new T.BufferAttribute(new Uint16Array(a), 1); })();
 const nearChunks = new Map(), farChunks = new Map(); let instDirty = false;
 const collected = new Map();
-const TC = { sand: [.99, .94, .80], wet: [.88, .82, .66], grass: [.50, .85, .32], field: [.74, .88, .40], jungle: [.12, .52, .30], rock: [.74, .72, .64], town: [.84, .84, .80],
-  real: [.66, .67, .63], seasand: [.97, .98, .88], coralA: [.33, .47, .42], coralB: [.56, .38, .52], deep: [.05, .26, .55] };
+const TC = { sand: [.99, .94, .80], wet: [.88, .82, .66], grass: [.47, .76, .33], field: [.74, .88, .40], jungle: [.20, .52, .27], rock: [.74, .72, .64], town: [.84, .84, .80],
+  real: [.66, .67, .63], seasand: [.97, .98, .88], coralA: [.33, .47, .42], coralB: [.56, .38, .52], deep: [.05, .30, .45] };
 const _c = [0, 0, 0];
 function mix3(a, b, t) { _c[0] = lerp(a[0], b[0], t); _c[1] = lerp(a[1], b[1], t); _c[2] = lerp(a[2], b[2], t); return _c; }
 
-function gridMesh(x0, z0, size, H, col, mat, town) {
+function gridMesh(x0, z0, size, H, col, mat, town, mix) {
   const w = NS + 1, m = NS + 3, st = size / NS, pos = new Float32Array(w * w * 3), nor = new Float32Array(w * w * 3);
   for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
     const o = (j * w + i) * 3, q = (j + 1) * m + i + 1; pos[o] = i * st; pos[o + 1] = H[q]; pos[o + 2] = j * st;
     const nx = H[q - 1] - H[q + 1], nz = H[q - m] - H[q + m], l = 1 / Math.hypot(nx, 2 * st, nz); nor[o] = nx * l; nor[o + 1] = 2 * st * l; nor[o + 2] = nz * l;
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3));
-  g.setAttribute('aCol', new T.BufferAttribute(col, 3)); g.setAttribute('aTown', new T.BufferAttribute(town || new Float32Array(w * w), 1)); g.setIndex(gridIndex);
+  g.setAttribute('aCol', new T.BufferAttribute(col, 3)); g.setAttribute('aTown', new T.BufferAttribute(town || new Float32Array(w * w), 1)); g.setAttribute('aMix', new T.BufferAttribute(mix || new Float32Array(w * w * 3), 3)); g.setIndex(gridIndex);
   const mesh = new T.Mesh(g, mat); mesh.position.set(x0 - OX, 0, z0 - OZ); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); scene.add(mesh);
   return mesh;
 }
@@ -513,7 +548,7 @@ function buildNear(cx, cz) {
   const ch = { mesh: null, inst: { palm: [], tree: [], house: [], tower: [], orb: [] }, tint: { palm: [], tree: [], house: [], tower: [], orb: [] }, orbs: [] };
   if (!any) return ch;
   ch.H = H;
-  const col = new Float32Array(w * w * 3), town = new Float32Array(w * w);
+  const col = new Float32Array(w * w * 3), town = new Float32Array(w * w), mixA = ch.mix = new Float32Array(w * w * 3);
   for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
     const q = (j + 1) * m + i + 1, h = H[q], sd = SD[q], x = x0 + i * st, z = z0 + j * st, o = (j * w + i) * 3; let c;
     if (sd > 0) {
@@ -523,17 +558,18 @@ function buildNear(cx, cz) {
       if (dens > .12) c = mix3(c, TC.town, smooth(.12, .5, dens) * .6);
       demAt(x, z); const dw = demW; town[j * w + i] = sd > 30 && slope < .3 && dw < .5 && !realT ? dens : 0;
       if (dw > 0) c = mix3(c, TC.real, dw * .9);
-      c = mix3(c, TC.rock, smooth(.35, .7, slope));
+      const rk = smooth(.35, .7, slope); c = mix3(c, TC.rock, rk);
       const sw = 1 - smooth(10, 26 + 26 * vnoise(x / 90, z / 90), sd); if (sw > 0) c = mix3(c, sd < 4 ? TC.wet : TC.sand, sw);
+      mixA[o] = (1 - sw) * (1 - rk) * (1 - dw * .9) * (1 - smooth(.12, .5, dens) * .6); mixA[o + 1] = sw; mixA[o + 2] = rk * (1 - sw);
     } else {
       const dep = -h, cn = vnoise(x / 40, z / 40) * vnoise(x / 13, z / 13);
       c = mix3(TC.wet, TC.seasand, smooth(0, 1.2, dep));
       if (cn > .3 && dep > 1) c = mix3(c, hash(Math.floor(x / 60), Math.floor(z / 60), 3) > .5 ? TC.coralA : TC.coralB, smooth(.3, .42, cn) * .8);
-      c = mix3(c, TC.deep, smooth(5.5, 17, dep));
+      c = mix3(c, TC.deep, smooth(5.5, 17, dep)); mixA[o + 1] = 1 - smooth(4, 14, dep);
     }
     col[o] = c[0]; col[o + 1] = c[1]; col[o + 2] = c[2];
   }
-  ch.mesh = gridMesh(x0, z0, CS, H, col, nahaMatFor(cx, cz) || nearMat, town);
+  ch.mesh = gridMesh(x0, z0, CS, H, col, nahaMatFor(cx, cz) || nearMat, town, mixA);
   // scatter
   const G = 12, cell = CS / G, keep = MOBILE ? .6 : 1, bil = (A, fx, fz) => {
     const i = Math.min(NS - 1, Math.floor(fx)), j = Math.min(NS - 1, Math.floor(fz)), u = fx - i, v = fz - j, q = (j + 1) * m + i + 1;
