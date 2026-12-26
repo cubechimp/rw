@@ -316,7 +316,7 @@ function buildRoom(q) {
     const mt = new T.CanvasTexture(mv); mt.minFilter = T.LinearFilter; IN.menu = new T.Mesh(new T.PlaneGeometry(4.0, .78), new T.MeshBasicMaterial({ map: mt })); IN.menu.position.set(-1.75, 3.14, -3.16); inScene.add(IN.menu);
   }
   if (!IN.chef) {
-    IN.chef = makeIslander(3, 5); const hat = new T.Mesh(merge([part(gCyl(.3, .26, .36, 10), 0xffffff, { p: [0, .46, 0], glow: .3 }), part(gSph(.33, 8, 6), 0xffffff, { p: [0, .72, 0], s: [1, .6, 1], glow: .3 })]), objMat); hat.frustumCulled = false; IN.chef.userData.parts.head.add(hat);
+    IN.chef = makeIslander(3, 5); const hat = new T.Mesh(merge([part(gCyl(.3, .26, .36, 10), 0xffffff, { p: [0, .46, 0], glow: .3 }), part(gSph(.33, 8, 6), 0xffffff, { p: [0, .72, 0], s: [1, .6, 1], glow: .3 })]), objMat); hat.frustumCulled = false; hat.scale.setScalar(.74); hat.position.y = -.06; IN.chef.userData.parts.head.add(hat);
     IN.chef.position.set(-1.6, 0, -2.72); IN.chef.rotation.y = Math.PI; IN.chef.scale.setScalar(1);
   }
   if (q.kind === 'arcade') { IN.chef.position.set(-3.25, 0, 1.6); IN.chef.rotation.y = -Math.PI / 2; } else { IN.chef.position.set(-1.6, 0, -2.72); IN.chef.rotation.y = Math.PI; }      // behind the counter, or behind the prize desk

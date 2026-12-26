@@ -72,7 +72,7 @@ function setGear(g, q) {
   const u = g.userData, key = q[0] + ',' + q[1] + ',' + q[2]; if (u.gearKey === key) return; u.gearKey = key;
   if (u.gear) for (const m of u.gear) m.removeFromParent(); u.gear = [];
   const add = (parent, geo) => { const m = new T.Mesh(geo, objMat); m.frustumCulled = false; parent.add(m); u.gear.push(m); };
-  if (q[0] > 0 && q[0] < 16) add(u.parts.handR, handGeo(q[0])); if (q[1] === 1 || q[1] === 2) add(u.parts.head, hatGeo(q[1])); if (q[2]) add(u.parts.torso, packGeo());
+  if (q[0] > 0 && q[0] < 16) add(u.parts.handR, handGeo(q[0])); if (q[1] === 1 || q[1] === 2) { add(u.parts.head, hatGeo(q[1])); const h = u.gear[u.gear.length - 1]; h.scale.setScalar(.76); h.position.y = -.02; } if (q[2]) { add(u.parts.torso, packGeo()); const b = u.gear[u.gear.length - 1]; b.scale.setScalar(.78); b.position.set(0, .06, -.095); }
 }
 
 /* ---------- bubbles and petals ---------- */
@@ -169,6 +169,8 @@ function openBag(page, sub) {      // page 0: what you carry; page 1: things to 
     if (!INSIDE && atShore()) go.append(row('🚤', 'Water sports', 'You are at the shore: water ski, wakeboard, banana boat or parasail.', false, openSports));
     else if (beach && beach.dist < 90) go.append(row('🚤', 'Water sports', 'You are at ' + beach.en + '. Walk down to the water to start.', false, closeModal));
     else if (beach) go.append(row('🚤', 'Water sports', 'Go to ' + beach.en + ' · ' + fmtDist(beach.dist) + ' away', false, () => travelTo(beach.x, beach.z, 'Off to ' + beach.en + '…')));
+    if (beach) go.append(row('🏄', 'Surfing', 'Paddle out off ' + beach.en + (S.surf ? '. Longest wave: ' + S.surf + ' m' : ' and catch a breaking wave'), false, () => { let x = beach.x, z = beach.z; for (let k = 0; k < 90; k++) { const d = sdAt(x, z); if (d < -120) break; const gx = sdAt(x + 6, z) - sdAt(x - 6, z), gz = sdAt(x, z + 6) - sdAt(x, z - 6), l = Math.hypot(gx, gz) || 1; x -= gx / l * 6; z -= gz / l * 6; } setCraft('sup', true); travelTo(x, z, 'Paddling out…'); setTimeout(surfSpot, 700); }));
+    if (YUI.L && !INSIDE && !P.rail) { let st = null, sd = 1e9; for (const q of YUI.st) { const p = YUI.pts[q.i], d = Math.hypot(p[0] - P.x, p[1] - P.z); if (d < sd) { sd = d; st = q; } } go.append(row('🚝', 'Ride the Yui Rail', 'Go to ' + st.en + ' station · ' + fmtDist(sd) + ' away', false, () => goPlatformFrom(st))); }
     const arc = nearestArcade(); if (arc && !INSIDE) go.append(row('🕹️', 'Game centre', 'Go to ' + arc.name + ' · ' + fmtDist(arc.dist) + ' away', false, () => travelTo(arc.x + 7, arc.z + 7, 'Off to ' + arc.name + '…')));
     body.append(passportBody(sub || 0));
   };

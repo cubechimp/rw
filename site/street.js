@@ -235,14 +235,8 @@ async function loadRail() {
     YUI.pts = pts; YUI.raw = new Float32Array(pts.length).fill(NaN); YUI.yy = new Float32Array(pts.length).fill(NaN); YUI.len = (pts.length - 1) * 12; const seen = new Map();
     for (const q of j.stations) { let bi = 0, bd = 1e9; pts.forEach((p, i) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < bd) { bd = d; bi = i; } }); const k = [...seen.keys()].find((k) => Math.abs(k - bi) < 22); if (k === undefined) seen.set(bi, q[3]); else if (!seen.get(k) && q[3]) seen.set(k, q[3]); }
     YUI.st = [...seen].map(([i, name]) => ({ i, name: name || '' })).sort((a, b) => a.i - b.i);
-    YUI.run = [0]; for (let i = 1; i < YUI.st.length; i++) YUI.run.push(YUI.run[i - 1] + 14 + (YUI.st[i].i - YUI.st[i - 1].i) * 12 / 11.5 + 9);      // departure clock: 14 s in each station, about 40 km/h between
-    YUI.total = YUI.run[YUI.run.length - 1] + 40; YUI.n = Math.max(2, Math.round(YUI.total / 110));
-    YUI.car = []; const g = yuiCarGeo(); for (let i = 0; i < 8; i++) { const m = new T.Mesh(g, objMat); m.visible = false; m.rotation.order = 'YXZ'; scene.add(m); YUI.car.push(m); } YUI.L = best;
+    railSetup(); YUI.L = best;
   } catch (e) { /* no rail data in this build */ }
-}
-function yuiCarGeo() {      // our own two-car train: pearl body, one hibiscus-red stripe, sitting astride the beam
-  const w = 0xf4f5f3, dk = 0x24304a, L = 14; const ps = [BX(2.9, 2.9, L, w, 0, 2.05, 0), BX(2.6, .25, L - .4, 0xc9ced3, 0, 3.6, 0), BX(.5, 1.3, L - 1, 0xb9bec3, -1.1, .1, 0), BX(.5, 1.3, L - 1, 0xb9bec3, 1.1, .1, 0), BX(2.94, .28, L + .02, 0xd8284a, 0, 1.22, 0), BX(2.94, .08, L + .02, 0xffb52e, 0, 1.0, 0), BX(2.5, 1.35, .06, dk, 0, 2.55, -L / 2 - .02), BX(2.5, 1.35, .06, dk, 0, 2.55, L / 2 + .02)];
-  for (const x of [-1.46, 1.46]) { for (let i = 0; i < 6; i++) ps.push(BX(.04, .95, 1.5, dk, x, 2.45, -5.4 + i * 2.16, { glow: .1 })); for (const z of [-3.24, 3.24]) ps.push(BX(.05, 2.1, 1.25, 0xdfe3e6, x, 1.95, z), BX(.06, .9, .9, dk, x, 2.45, z)); } for (const x of [-.9, .9]) ps.push(BX(.34, .16, .06, 0xfff6c8, x, 1.5, -L / 2 - .03, { glow: 1.4 }), BX(.34, .16, .06, 0xff3b5c, x, 1.5, L / 2 + .03, { glow: .9 })); return merge(ps);
 }
 function yuiY(i) {      // height of the top of the beam: well clear of the streets, and smooth however the ground rolls
   i = clamp(i, 0, YUI.pts.length - 1); if (!isNaN(YUI.yy[i])) return YUI.yy[i]; let s = 0, n = 0, m = 0; for (let k = -14; k <= 14; k++) { const j = clamp(i + k, 0, YUI.pts.length - 1); if (isNaN(YUI.raw[j])) YUI.raw[j] = Math.max(0, heightAt(YUI.pts[j][0], YUI.pts[j][1])); s += YUI.raw[j]; n++; if (Math.abs(k) < 5) m = Math.max(m, YUI.raw[j]); } return (YUI.yy[i] = Math.max(s / n + 9.2, m * .5 + s / n * .5 + 8.8));
@@ -256,22 +250,14 @@ function yuiChunk(c) {      // 600 m of track
     for (const s of [-1.9, 1.9]) { const V = (p, n, y, o, h) => [p[0] - ox + n[1] * (s + o), y + h, p[1] - oz - n[0] * (s + o)], q = [[-.43, 0], [.43, 0], [.43, -1.4], [-.43, -1.4]]; const NN = [[0, 1, 0], [na[1], 0, -na[0]], [0, -1, 0], [-na[1], 0, na[0]]]; for (let k = 0; k < 4; k++) { const e = q[k], f = q[(k + 1) % 4]; bQuad(O, V(a, na, ya, e[0], e[1]), V(b, nb, yb, e[0], e[1]), V(b, nb, yb, f[0], f[1]), V(a, na, ya, f[0], f[1]), NN[k], k === 2 ? conD : con); } }
     if (i % 2 === 0) { const g = YUI.raw[i]; bBox(O, a[0] - ox, a[1] - oz, na[0], na[1], .75, .6, g - 1, ya - 2.6, con); bBox(O, a[0] - ox, a[1] - oz, na[0], na[1], .8, 2.6, ya - 2.7, ya - 1.4, con, 1); }
   }
-  for (const st of YUI.st) if (st.i >= i0 && st.i < i0 + 50) {      // a station: platforms either side, a roof, and stairs down
-    const p = YUI.pts[st.i], n = nrm(st.i), y = yuiY(st.i), g = YUI.raw[st.i], X = p[0] - ox, Z = p[1] - oz, sx = n[1], sz = -n[0]; for (const s of [-1, 1]) { bBox(O, X + sx * 5.6 * s, Z + sz * 5.6 * s, n[0], n[1], 21, 2.1, y - .1, y + .45, conD, 1); bBox(O, X + sx * 7.6 * s, Z + sz * 7.6 * s, n[0], n[1], 21, .08, y + .45, y + 1.9, [.72, .86, .9]); for (let k = -2; k <= 2; k++) { bBox(O, X + sx * 7.3 * s + n[0] * k * 9.6, Z + sz * 7.3 * s + n[1] * k * 9.6, n[0], n[1], .2, .2, g - 1, y + 5.2, [.86, .87, .88]); } bBox(O, X + sx * 9.4 * s + n[0] * 12, Z + sz * 9.4 * s + n[1] * 12, n[0], n[1], 4.6, 1.6, g - 1, y + 3.4, [.9, .88, .82]); bBox(O, X + sx * 5.6 * s, Z + sz * 5.6 * s, n[0], n[1], 21, .1, y + .46, y + .47, [1, .82, .2]); }
-    bBox(O, X, Z, n[0], n[1], 22, 8.4, y + 5.2, y + 5.5, roof, 1); for (let k = -3; k <= 3; k++) bBox(O, X + n[0] * k * 6.6, Z + n[1] * k * 6.6, n[0], n[1], .15, 8.5, y + 5.5, y + 5.8, [.78, .3, .2]);
-    if (st.name) { st.sp = textSprite([st.name, 'ゆいレール'], { w: 448, h: 100, stroke: '#d8284a' }); st.sp.userData.w = [p[0], y + 8.4, p[1]]; st.sp.scale.set(9, 2, 1); scene.add(st.sp); }
-  }
-  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(O.p, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(O.n, 3)); geo.setAttribute('aCol', new T.Float32BufferAttribute(O.c, 3)); geo.setAttribute('aGlow', new T.Float32BufferAttribute(new Float32Array(O.p.length / 3), 1)); const m = new T.Mesh(geo, scatterMat); m.userData.o = [ox, oz]; scene.add(m); return m;
+  const lit = []; for (const st of YUI.st) if (st.i >= i0 && st.i < i0 + 50) { const v = O.p.length / 3; stationBuild(O, st, ox, oz, nrm(st.i)); lit.push([v, O.p.length / 3]); }
+  const glow = new Float32Array(O.p.length / 3); for (const [a, b] of lit) glow.fill(.42, a, b);      // station lights
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(O.p, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(O.n, 3)); geo.setAttribute('aCol', new T.Float32BufferAttribute(O.c, 3)); geo.setAttribute('aGlow', new T.Float32BufferAttribute(glow, 1)); const m = new T.Mesh(geo, scatterMat); m.userData.o = [ox, oz]; scene.add(m); return m;
 }
 function updateRail() {
   if (!YUI.L) return; const N = YUI.pts.length, far = VIEW + 340; let made = 0;
   for (let c = 0; c * 50 < N - 1; c++) { const p = YUI.pts[Math.min(N - 1, c * 50 + 25)], d = Math.hypot(p[0] - P.x, p[1] - P.z); let m = YUI.chunks.get(c); if (d < far + 60 && m === undefined && !made) { YUI.chunks.set(c, m = yuiChunk(c)); made = 1; } if (m) { m.visible = d < far + 60; m.position.set(m.userData.o[0] - OX, 0, m.userData.o[1] - OZ); } }
+  for (const s of YUI.st) if (s.boards) for (const b of s.boards) { const w = b.userData.w; b.visible = Math.hypot(w[0] - P.x, w[2] - P.z) < 180; b.position.set(w[0] - OX, w[1], w[2] - OZ); }
   for (const s of YUI.st) if (s.sp) { const w = s.sp.userData.w; s.sp.visible = Math.hypot(w[0] - P.x, w[2] - P.z) < 260; s.sp.position.set(w[0] - OX, w[1], w[2] - OZ); }
-  let n = 0; const now = Date.now() / 1000; for (const dir of [0, 1]) for (let k = 0; k < YUI.n && n < YUI.car.length - 1; k++) {
-    let q = (now + k * YUI.total / YUI.n) % YUI.total, i = 0; if (q > YUI.run[YUI.run.length - 1]) q = YUI.run[YUI.run.length - 1]; while (i < YUI.run.length - 2 && q >= YUI.run[i + 1]) i++;
-    const T1 = YUI.run[i + 1] - YUI.run[i] - 14, u = clamp((q - YUI.run[i] - 14) / T1, 0, 1), a = Math.min(.25, 7 / T1), e = u < a ? u * u / (2 * a) : u > 1 - a ? 1 - a - (1 - u) * (1 - u) / (2 * a) : u - a / 2, s0 = YUI.st[i].i * 12, s1 = YUI.st[i + 1].i * 12; let s = s0 + (s1 - s0) * e / (1 - a); if (dir) s = (YUI.st[0].i + YUI.st[YUI.st.length - 1].i) * 12 - s;
-    const f = clamp(s / 12, 0, N - 1) | 0; if (Math.hypot(YUI.pts[f][0] - P.x, YUI.pts[f][1] - P.z) > far) continue;
-    for (const o of [-7.3, 7.3]) { const v = yuiAt(s + o, dir ? 1 : -1), m = YUI.car[n++]; m.visible = true; m.position.set(v.x - OX, v.y, v.z - OZ); const h = Math.atan2(v.ux, -v.uz); if (o > 0) m.rotation.set(v.p, -h, 0); else m.rotation.set(-v.p, -h + Math.PI, 0); }
-  }
-  for (; n < YUI.car.length; n++) YUI.car[n].visible = false;
+  trainsDraw(far);
 }

@@ -190,7 +190,7 @@ float swell(float s){return mix(.92,.16,smoothstep(.05,.75,s));}      // open se
 function waveH(rx, rz, t) {      // must match GL_WAVE, render coords
   const a = rHh, b = rS, c = rL; sampleR(rx + OX, rz + OZ); const amp = lerp(.92, .16, smooth(.05, .75, rS)); rHh = a; rS = b; rL = c; let h = 0;
   for (const w of WAVES) h += w[3] * (2 * Math.pow(.5 + .5 * Math.sin((rx * w[0] + rz * w[1]) * w[2] + t * w[4]), w[5]) - .8);
-  return h * amp;
+  return h * amp + breakAt(rx + OX, rz + OZ, t).h;
 }
 
 function objMaterial(ringCut) {
@@ -279,7 +279,7 @@ function updateShore(x, z, force) {
   }
   shoreTex.needsUpdate = true;
 }
-function shoreRectSync() { waterU.uShoreRect.value.set(RX0 + (shoreI - SHORE_N / 2) * RPX - OX, RZ0 + (shoreJ - SHORE_N / 2) * RPX - OZ, SHORE_N * RPX); }
+function shoreRectSync() { coastU.uCoastO.value.set(COAST.x - OX, COAST.z - OZ); waterU.uShoreRect.value.set(RX0 + (shoreI - SHORE_N / 2) * RPX - OX, RZ0 + (shoreJ - SHORE_N / 2) * RPX - OZ, SHORE_N * RPX); }
 function discGeo() {
   const rings = MOBILE ? 92 : 124, segs = MOBILE ? 64 : 104, gr = MOBILE ? 1.077 : 1.0565, pos = [0, 0, 0], idx = [];
   for (let k = 0; k < rings; k++) { const r = 1.8 * Math.pow(gr, k) * (k === rings - 1 ? 2 : 1); for (let s = 0; s < segs; s++) { const a = s / segs * Math.PI * 2; pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); } }
@@ -289,12 +289,47 @@ function discGeo() {
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
 }
+/* The shore field: distance to the coast, depth, and how open it is to the swell, every 16 m around you. The breaking waves run on it, the same sums here and in the shader. */
+const CN = 128, COAST = { a: new Float32Array(CN * CN * 4), h: new Uint16Array(CN * CN * 4), x: 0, z: 0 };
+const coastTex = new T.DataTexture(COAST.h, CN, CN, T.RGBAFormat, T.HalfFloatType); coastTex.magFilter = coastTex.minFilter = T.LinearFilter;
+const coastU = { uCoast: { value: coastTex }, uCoastO: { value: new T.Vector2() } }; Object.assign(waterU, coastU);
+function coastSync() {
+  let ax = 1e9, az = 1e9; for (const k of nearChunks.keys()) { const [a, b] = k.split(',').map(Number); ax = Math.min(ax, a); az = Math.min(az, b); } if (ax > 1e8) return;
+  const cx = Math.floor(P.x / CS) - 2, cz = Math.floor(P.z / CS) - 2, A = COAST.a; COAST.x = cx * CS; COAST.z = cz * CS;
+  for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) {
+    const a = Math.floor(i / 24), b = Math.floor(j / 24), ch = nearChunks.get((cx + a) + ',' + (cz + b)), o = (j * CN + i) * 4; let d = -320, h = -26, e = 0;
+    if (ch && ch.SD) { const u = i - a * 24, v = j - b * 24, k = ch.n / 24, q = (v * k + 1) * (ch.n + 3) + u * k + 1; d = ch.SD[q]; h = ch.H[q]; if (ch.ex) e = ch.ex[v * 25 + u]; } A[o] = d; A[o + 1] = h; A[o + 2] = e; A[o + 3] = 0;
+  }
+  for (let j = 1; j < CN - 1; j++) for (let i = 1; i < CN - 1; i++) { const o = (j * CN + i) * 4; A[o + 3] = (A[o + 2] * 4 + A[o - 2] + A[o + 6] + A[o + 2 - CN * 4] + A[o + 2 + CN * 4]) / 8; }      // soften the ends of the breaks
+  const F = T.DataUtils.toHalfFloat; for (let k = 0; k < A.length; k++) COAST.h[k] = F(A[k]); coastTex.needsUpdate = true;
+}
+const _cs = [0, 0, 0, 0];
+function coastAt(x, z) { const f = clamp((x - COAST.x) / 16, 0, CN - 1.001), g = clamp((z - COAST.z) / 16, 0, CN - 1.001), i = f | 0, j = g | 0, u = f - i, v = g - j, o = (j * CN + i) * 4, w = CN * 4, A = COAST.a; for (let k = 0; k < 4; k++) _cs[k] = (A[o + k] * (1 - u) + A[o + 4 + k] * u) * (1 - v) + (A[o + w + k] * (1 - u) + A[o + w + 4 + k] * u) * v; return _cs; }
+const BRK = { L: 56, C: 6.6, H: 2.5 };      // metres from crest to crest, metres a second, height of the biggest
+const GL_BREAK = `uniform sampler2D uCoast;uniform vec2 uCoastO;
+vec4 coast(vec2 p){return texture2D(uCoast,((p-uCoastO)/16.+.5)/${CN.toFixed(1)});}
+vec4 breaker(float sd,float ex,vec2 p,float t){float d=-sd,ph=(d+t*${BRK.C.toFixed(2)})/${BRK.L.toFixed(1)},n=floor(ph),u=ph-n-.5;
+  float q=.5+.5*sin(p.x*.0131+p.y*.0173+n*2.4),A=${BRK.H.toFixed(2)}*ex*smoothstep(235.,150.,d)*smoothstep(10.,52.,d)*(.62+.38*sin(n*.9))*(.42+.58*q);
+  float w=mix(.17,.085,smoothstep(170.,90.,d)),g=u<0.?smoothstep(-w,0.,u):1.-smoothstep(0.,.36,u);
+  return vec4(A*g,u/w,A,smoothstep(150.,95.,d+(1.-q)*75.));}      // height, place on the wave (-1 foot of the face, 0 crest), size, how far it has broken: the peak goes first and peels along
+`;
+const _bk = { h: 0, u: 0, A: 0, br: 0, w: 0, d: 0, x: 0, z: 0 };
+function breakAt(x, z, t, dir) {      // must match GL_BREAK; world coordinates. With dir, also which way the shore is
+  const c = coastAt(x, z), d = -c[0], ex = c[3], B = _bk; B.d = d; B.h = B.A = 0; if (ex < .01 || d < 8 || d > 236) { B.u = 9; return B; }
+  const ph = (d + t * BRK.C) / BRK.L, n = Math.floor(ph), u = ph - n - .5, q = .5 + .5 * Math.sin((x - OX) * .0131 + (z - OZ) * .0173 + n * 2.4); B.A = BRK.H * ex * (1 - smooth(150, 235, d)) * smooth(10, 52, d) * (.62 + .38 * Math.sin(n * .9)) * (.42 + .58 * q);
+  B.w = lerp(.085, .17, smooth(90, 170, d)); B.h = B.A * (u < 0 ? smooth(-B.w, 0, u) : 1 - smooth(0, .36, u)); B.u = u / B.w; B.n = n; B.br = 1 - smooth(95, 150, d + (1 - q) * 75);
+  if (dir) { const e = 9, gx = coastAt(x + e, z)[0] - coastAt(x - e, z)[0], gz = coastAt(x, z + e)[0] - coastAt(x, z - e)[0], l = Math.hypot(gx, gz) || 1; B.x = gx / l; B.z = gz / l; } return B;
+}
 const water = new T.Mesh(discGeo(), new T.ShaderMaterial({
   uniforms: Object.assign({}, U, waterU), transparent: true, depthWrite: false, side: T.DoubleSide,
-  vertexShader: `varying vec3 vW;varying float vFade;varying float vS;uniform float uTime;uniform sampler2D uShore;uniform vec3 uShoreRect;${GL_WAVE}
+  vertexShader: `varying vec3 vW;varying float vFade;varying float vS;varying vec2 vP;varying vec4 vB;varying vec2 vG;uniform float uTime;uniform sampler2D uShore;uniform vec3 uShoreRect;${GL_WAVE}${GL_BREAK}
     void main(){vec4 w=modelMatrix*vec4(position,1.);vFade=1.-smoothstep(140.,620.,length(position.xz));
-      vS=texture2D(uShore,(w.xz-uShoreRect.xy)/uShoreRect.z).r;w.y+=wave(w.xz,uTime).x*vFade*swell(vS);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-  fragmentShader: `varying vec3 vW;varying float vFade;varying float vS;uniform sampler2D uShore,uWT;uniform vec3 uShoreRect,uShallow,uDeep,uHor,uMid;${GL_COMMON}${GL_WAVE}
+      vS=texture2D(uShore,(w.xz-uShoreRect.xy)/uShoreRect.z).r;w.y+=wave(w.xz,uTime).x*vFade*swell(vS);
+      vP=w.xz;vec4 co=coast(w.xz);vB=vec4(0.);vG=vec2(0.);
+      if(co.a>.01){vB=breaker(co.r,co.a,w.xz,uTime);vG=vec2(coast(w.xz+vec2(9.,0.)).r-coast(w.xz-vec2(9.,0.)).r,coast(w.xz+vec2(0.,9.)).r-coast(w.xz-vec2(0.,9.)).r);vG/=max(length(vG),.01);
+        w.y+=vB.x;w.xz+=vG*vB.z*.62*smoothstep(-.55,-.02,vB.y)*(1.-smoothstep(.0,.5,vB.y))*smoothstep(.5,1.4,vB.z);}      // the lip is thrown forward
+      vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader: `varying vec3 vW;varying float vFade;varying float vS;varying vec2 vP;varying vec4 vB;varying vec2 vG;uniform sampler2D uShore,uWT;uniform vec3 uShoreRect,uShallow,uDeep,uHor,uMid;${GL_COMMON}${GL_WAVE}${GL_BREAK}
     void main(){
       vec2 suv=(vW.xz-uShoreRect.xy)/uShoreRect.z;float s=texture2D(uShore,suv).r,sw=swell(s),t=uTime;
       float rd=distance(vW.xz,uRing.xy);float dc=distance(vW,cameraPosition);
@@ -302,12 +337,16 @@ const water = new T.Mesh(discGeo(), new T.ShaderMaterial({
       vec4 a=texture2D(uWT,p*vec2(.030,.044)+t*vec2(.016,.021)),b=texture2D(uWT,p.yx*vec2(.083,.061)+t*vec2(-.027,.019)),c=texture2D(uWT,p*.0105+t*vec2(.004,.006));
       float dt=1.-smoothstep(60.,420.,dc);vec2 chop=((a.rg-.5)*1.5+(b.gr-.5)*.95*dt+(c.rg-.5)*.7)*mix(1.,.45,s);
       vec3 n=normalize(vec3(-wv.y*sw*1.25-chop.x,1.,-wv.z*sw*1.25-chop.y));
+      vec4 co=coast(vP);vec4 bk=vec4(0.,9.,0.,0.);
+      if(co.a>.01){bk=breaker(co.r,co.a,vP,t);float sl=(breaker(co.r+.7,co.a,vP,t).x-breaker(co.r-.7,co.a,vP,t).x)/1.4;n=normalize(vec3(n.x-sl*vG.x*1.1,n.y,n.z-sl*vG.y*1.1));}
       vec3 V=normalize(cameraPosition-vW);
       float lum=dot(uAmbSky,vec3(.33)),lit=clamp(lum*1.3+.15,0.,.98);
       vec3 tint=mix(vec3(1.),uAmbSky/lum,.35)*lit;
       float rise=wv.x*sw;      // light shines through the tops of the swell, the troughs stay dark
       vec3 body=mix(uDeep,uShallow,smoothstep(.05,.9,s));
       body=mix(body*(.80+.10*a.b),mix(body,uShallow,.55)*1.04,smoothstep(-.25,1.05,rise+(a.b-.5)*.8+chop.x*.35));
+      float face=smoothstep(-1.15,-.35,bk.y)*(1.-smoothstep(-.1,.35,bk.y))*smoothstep(.35,1.3,bk.z);
+      body=mix(body,mix(uShallow*vec3(.72,.98,.98),uShallow*1.12,smoothstep(-.9,-.1,bk.y)),face*.85);      // sun through the standing face
       body*=tint;
       if(!gl_FrontFacing){gl_FragColor=vec4(mix(body*1.5,vec3(1.),.25),.5);return;}
       float fres=.03+.97*pow(1.-max(dot(n,V),0.),5.);
@@ -322,10 +361,17 @@ const water = new T.Mesh(discGeo(), new T.ShaderMaterial({
       float cap=smoothstep(.50,.62,crest*(.55+lace*.55+(frag-.5)*1.1))*smoothstep(.45,.2,s);
       float trail=smoothstep(.45,.9,lace)*smoothstep(.10,.6,crest)*.42*smoothstep(.45,.2,s);
       float band=smoothstep(.13,.21,s)*smoothstep(.36,.25,s);float reef=band*smoothstep(.40,.72,lace*.55+lace2*.4+(c.b-.4)*.7+.22*sin(t*.7+s*40.));
+      if(bk.z>.05){float big=smoothstep(.45,1.15,bk.z),lump=texture2D(uWT,vP*.09+vec2(0.,t*.11)).b,fine=texture2D(uWT,vP*.31-vec2(t*.09,0.)).b,streak=texture2D(uWT,vec2(dot(vP,vec2(-vG.y,vG.x))*.12,bk.y*.35-t*.25)).b;
+        float lip=smoothstep(-.30,-.06,bk.y+(fine-.5)*.3)*(1.-smoothstep(.06,.55,bk.y))*big;
+        float roll=bk.w*smoothstep(-1.5,-1.0,bk.y+(lump-.5)*.9)*(1.-smoothstep(.0,.8,bk.y))*(.72+.5*(fine-.35))*smoothstep(.2,.7,bk.z);
+        float wash=max(bk.w,.25*big)*smoothstep(.0,.4,bk.y)*(1.-smoothstep(1.4,4.4,bk.y))*smoothstep(.22,.75,lace*.75+(lump-.4)*.9)*smoothstep(.15,.6,bk.z);
+        float rib=face*(1.-bk.w)*smoothstep(.60,.80,streak)*.35;
+        cap=max(cap*(1.-face),max(max(lip,roll),max(wash*.9,rib)));}
       vec3 white=(uAmbSky*.88+uSunCol*(.42+.5*max(dot(n,uSunDir),0.)))*vec3(.96,1.,1.02);
       float foam=clamp(max(cap,trail)+reef*.9,0.,1.)*(1.-smoothstep(300.,700.,dc));col=mix(col,min(white,vec3(1.)),foam*.94);
       float near=1.-smoothstep(uRing.z*.5,uRing.z*.93,rd);
       float al=clamp(mix(1.,mix(.42,.94,fres)+(1.-s)*.5,near)+foam,0.,1.);
+      float wd=co.x>-300.?vW.y-co.y:9.;al=max(al,face*.9)*smoothstep(-.02,.30,wd);      // thin out to nothing where the sea meets the sand
       gl_FragColor=vec4(fogged(col,vW),al);
     }`,
 }));
@@ -512,7 +558,7 @@ const WS = 1, PS = 1 / WS;      // world scale: 1 is true scale. At .5 everythin
 const VIEW = MOBILE ? 480 : 600;      // how far you can see, in metres: haze hides everything beyond it
 const CS = 384, NS = 24, FS = 3072, NEAR_R = 2, FAR_R = -1;      // FAR_R -1: nothing is built beyond the haze
 U.uRing.value.z = NEAR_R * CS - 110;
-const gridIndex = (() => { const a = []; const w = NS + 1; for (let j = 0; j < NS; j++) for (let i = 0; i < NS; i++) { const p = j * w + i; a.push(p, p + w, p + 1, p + 1, p + w, p + w + 1); } return new T.BufferAttribute(new Uint16Array(a), 1); })();
+const gridIdx = (N) => { const a = []; const w = N + 1; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const p = j * w + i; a.push(p, p + w, p + 1, p + 1, p + w, p + w + 1); } return new T.BufferAttribute(new Uint16Array(a), 1); }, gridIndex = gridIdx(NS), gridIndex2 = gridIdx(NS * 2);
 const nearChunks = new Map(), farChunks = new Map(); let instDirty = false;
 const collected = new Map();
 const TC = { sand: [.99, .94, .80], wet: [.88, .82, .66], grass: [.47, .76, .33], field: [.74, .88, .40], jungle: [.20, .52, .27], rock: [.74, .72, .64], town: [.84, .84, .80],
@@ -520,34 +566,38 @@ const TC = { sand: [.99, .94, .80], wet: [.88, .82, .66], grass: [.47, .76, .33]
 const _c = [0, 0, 0];
 function mix3(a, b, t) { _c[0] = lerp(a[0], b[0], t); _c[1] = lerp(a[1], b[1], t); _c[2] = lerp(a[2], b[2], t); return _c; }
 
-function gridMesh(x0, z0, size, H, col, mat, town, mix) {
-  const w = NS + 1, m = NS + 3, st = size / NS, pos = new Float32Array(w * w * 3), nor = new Float32Array(w * w * 3);
+function gridMesh(x0, z0, size, H, col, mat, town, mix, NS_) {
+  const NS = NS_ || CS / 16, w = NS + 1, m = NS + 3, st = size / NS, pos = new Float32Array(w * w * 3), nor = new Float32Array(w * w * 3);
   for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
     const o = (j * w + i) * 3, q = (j + 1) * m + i + 1; pos[o] = i * st; pos[o + 1] = H[q]; pos[o + 2] = j * st;
     const nx = H[q - 1] - H[q + 1], nz = H[q - m] - H[q + m], l = 1 / Math.hypot(nx, 2 * st, nz); nor[o] = nx * l; nor[o + 1] = 2 * st * l; nor[o + 2] = nz * l;
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3));
-  g.setAttribute('aCol', new T.BufferAttribute(col, 3)); g.setAttribute('aTown', new T.BufferAttribute(town || new Float32Array(w * w), 1)); g.setAttribute('aMix', new T.BufferAttribute(mix || new Float32Array(w * w * 3), 3)); g.setIndex(gridIndex);
+  g.setAttribute('aCol', new T.BufferAttribute(col, 3)); g.setAttribute('aTown', new T.BufferAttribute(town || new Float32Array(w * w), 1)); g.setAttribute('aMix', new T.BufferAttribute(mix || new Float32Array(w * w * 3), 3)); g.setIndex(NS > 24 ? gridIndex2 : gridIndex);
   const mesh = new T.Mesh(g, mat); mesh.position.set(x0 - OX, 0, z0 - OZ); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); scene.add(mesh);
   return mesh;
 }
 function groundAt(x, z) {      // the ground as it is drawn nearby (a 16 m grid of triangles), so wheels and doorsteps sit on it instead of sinking in
   const cx = Math.floor(x / CS), cz = Math.floor(z / CS), ch = nearChunks.get(cx + ',' + cz); if (!ch || !ch.H) return heightAt(x, z);
-  const st = CS / NS, m = NS + 3, fx = (x - cx * CS) / st, fz = (z - cz * CS) / st, i = Math.min(NS - 1, Math.floor(fx)), j = Math.min(NS - 1, Math.floor(fz)), u = fx - i, v = fz - j, q = (j + 1) * m + i + 1, H = ch.H;
+  const NS = ch.n, st = CS / NS, m = NS + 3, fx = (x - cx * CS) / st, fz = (z - cz * CS) / st, i = Math.min(NS - 1, Math.floor(fx)), j = Math.min(NS - 1, Math.floor(fz)), u = fx - i, v = fz - j, q = (j + 1) * m + i + 1, H = ch.H;
   return u + v <= 1 ? H[q] + (H[q + 1] - H[q]) * u + (H[q + m] - H[q]) * v : H[q + m + 1] + (H[q + m] - H[q + m + 1]) * (1 - u) + (H[q + 1] - H[q + m + 1]) * (1 - v);
 }
 function buildNear(cx, cz) {
-  const x0 = cx * CS, z0 = cz * CS, st = CS / NS, m = NS + 3, w = NS + 1;
-  const segs = collectSegs(x0 - SDR - 2 * st, z0 - SDR - 2 * st, x0 + CS + SDR + 2 * st, z0 + CS + SDR + 2 * st);
+  const x0 = cx * CS, z0 = cz * CS, segs = collectSegs(x0 - SDR - 32, z0 - SDR - 32, x0 + CS + SDR + 32, z0 + CS + SDR + 32), shore = Math.abs(sdFrom(segs, x0 + CS / 2, z0 + CS / 2)) < 290 && collectSegs(x0, z0, x0 + CS, z0 + CS).length > 0;
+  const NS = shore ? 48 : 24, st = CS / NS, m = NS + 3, w = NS + 1;      // twice as fine where the waterline runs through
   const H = new Float32Array(m * m), SD = new Float32Array(m * m); let any = false;
   const realB = nahaHasReal(cx, cz, true), realT = nahaHasReal(cx, cz, false);      // real buildings / real roads exist here: no generated ones
   for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
     const x = x0 + (i - 1) * st, z = z0 + (j - 1) * st, sd = sdFrom(segs, x, z), h = heightFrom(x, z, sd);
     H[j * m + i] = h; SD[j * m + i] = sd; if (h > -15) any = true;
   }
-  const ch = { mesh: null, inst: { palm: [], tree: [], house: [], tower: [], orb: [] }, tint: { palm: [], tree: [], house: [], tower: [], orb: [] }, orbs: [] };
+  const ch = { mesh: null, inst: { palm: [], tree: [], house: [], tower: [], orb: [] }, tint: { palm: [], tree: [], house: [], tower: [], orb: [] }, orbs: [], n: NS, H, SD };
+  ch.ex = new Float32Array(625);      // how open to the swell each stretch of shore is: sea, and deep sea, straight out from it
+  for (let j = 0; j <= 24; j++) for (let i = 0; i <= 24; i++) {
+    const k = NS / 24, q = (j * k + 1) * m + i * k + 1, d = SD[q]; if (d > 10 || d < -300) continue; const gx = SD[q - 1] - SD[q + 1], gz = SD[q - m] - SD[q + m], l = Math.hypot(gx, gz); if (l < .1) continue; let e = 1;
+    for (const o of [260, 480, 800, 1200]) { sampleR(x0 + i * 16 + gx / l * o, z0 + j * 16 + gz / l * o); if (rHh > 0) { e = 0; break; } } ch.ex[j * 25 + i] = e;
+  }
   if (!any) return ch;
-  ch.H = H;
   const col = new Float32Array(w * w * 3), town = new Float32Array(w * w), mixA = ch.mix = new Float32Array(w * w * 3);
   for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
     const q = (j + 1) * m + i + 1, h = H[q], sd = SD[q], x = x0 + i * st, z = z0 + j * st, o = (j * w + i) * 3; let c;
@@ -569,7 +619,7 @@ function buildNear(cx, cz) {
     }
     col[o] = c[0]; col[o + 1] = c[1]; col[o + 2] = c[2];
   }
-  ch.mesh = gridMesh(x0, z0, CS, H, col, nahaMatFor(cx, cz) || nearMat, town, mixA);
+  ch.mesh = gridMesh(x0, z0, CS, H, col, nahaMatFor(cx, cz) || nearMat, town, mixA, NS);
   // scatter
   const G = 12, cell = CS / G, keep = MOBILE ? .6 : 1, bil = (A, fx, fz) => {
     const i = Math.min(NS - 1, Math.floor(fx)), j = Math.min(NS - 1, Math.floor(fz)), u = fx - i, v = fz - j, q = (j + 1) * m + i + 1;
@@ -641,7 +691,7 @@ function pumpChunks(ms) {
   while (pendFar.length && performance.now() - t0 < ms) { const [a, b] = pendFar.pop(); farChunks.set(a + ',' + b, buildFar(a, b)); }
 }
 function rebuildInstances() {
-  instDirty = false; const now = performance.now();
+  instDirty = false; coastSync(); const now = performance.now();
   for (const type of INST_TYPES) {
     const I = INST[type], M = I.mesh.instanceMatrix.array, Cc = I.mesh.instanceColor.array; let n = 0;
     if (type === 'orb') {
