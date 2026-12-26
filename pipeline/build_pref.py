@@ -21,7 +21,7 @@ R, LON0, LAT0, TILE = 6364600.0, 127.75, 26.25, 768          # must match the ga
 BOXES = {'okinawa': (126.70, 26.00, 128.40, 27.10), 'miyako': (124.60, 24.60, 125.60, 25.00),
          'yaeyama': (122.90, 24.00, 124.40, 24.70), 'daito': (131.10, 25.75, 131.40, 26.00)}
 ROAD_W = {'motorway': 16, 'trunk': 14, 'primary': 12, 'secondary': 10, 'tertiary': 8, 'residential': 6, 'unclassified': 6,
-          'living_street': 5, 'pedestrian': 6, 'service': 4, 'track': 3, 'footway': 2.5, 'path': 2.5, 'steps': 2.5, 'cycleway': 2.5}
+          'living_street': 5, 'pedestrian': 3, 'service': 4, 'track': 3, 'footway': 2.5, 'path': 2.5, 'steps': 2.5, 'cycleway': 2.5}
 
 def tm(lon, lat):
     lam = np.radians(np.asarray(lon, float) - LON0); phi = np.radians(np.asarray(lat, float))
@@ -45,12 +45,12 @@ def primary(v):
         return v.get('primary') if isinstance(v, dict) else None
     except Exception:
         return None
-def first(v):
+def first(v, n=24):
     """first usable string of a list-like column (phones, websites)"""
     try:
-        if v is None or isinstance(v, str): return (v or '')[:24]
+        if v is None or isinstance(v, str): return (v or '')[:n]
         for q in list(v):
-            if q: return str(q)[:24]
+            if q: return str(q)[:n]
     except Exception:
         pass
     return ''
@@ -169,7 +169,7 @@ for region, box in BOXES.items():
                 tax = get(row, 'taxonomy'); fine = ''
                 try: fine = str(tax.get('primary') or '') if tax is not None else ''
                 except Exception: pass
-                web = first(get(row, 'websites')) or ''; web = re.sub(r'[?#].*$', '', str(web)).rstrip('/')
+                web = first(get(row, 'websites'), 200) or ''; web = re.sub(r'[?#].*$', '', str(web)).rstrip('/')
                 if not re.match(r'^https?://[^\s"<>]{4,90}$', web): web = ''
                 fine_seen[fine] += 1; rep['food_places_with_website'] += bool(web)
                 if fine != cat or web: rec += [fine[:32] if fine != cat else '', web]
