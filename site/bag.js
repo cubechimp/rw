@@ -150,8 +150,8 @@ function poseOpt(o) { o.emote = P.emoteAt !== undefined ? [P.emote, tNow - P.emo
 function bagGive(id, n) { bagState(); if (ITEMS[id]) { const had = !!S.own[id]; S.own[id] = 1; save(); return !had; } S.bag[id] = (S.bag[id] || 0) + (n || 1); save(); return true; }
 
 /* ---------- the bag itself ---------- */
-function openBag() {
-  if (!started || chill) return; const B = bagState(), body = el('div'), hint = () => (MOBILE ? 'Tap the button under Bag' : 'Press Q, or the button under Bag');
+function openBag(page, sub) {      // page 0: what you carry; page 1: things to do and what you have collected
+  if (!started || chill) return; page = page === 1 ? 1 : 0; const B = bagState(), body = el('div'), hint = () => (MOBILE ? 'Tap the button under Bag' : 'Press Q, or the button under Bag');
   const row = (ic, title, sub, on, fn) => el('button', { class: 'act' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', on: { click: fn } }, el('span', { class: 'ic' }, ic), el('span', null, el('b', null, title), el('small', null, sub)));
   const render = () => {
     body.textContent = ''; const hold = el('div', { class: 'acts' }), wear = el('div', { class: 'acts' }), e = B.eq; let foods = 0;
@@ -160,12 +160,21 @@ function openBag() {
     for (const id in ITEMS) { const it = ITEMS[id]; if (!B.own[id]) continue; const on = e[it.slot] === id;
       (it.slot === 'hand' ? hold : wear).append(row(it.ic, it.name + ' ' + it.jp, on ? (it.slot === 'hand' ? 'In your hand. ' + hint() + ': ' + it.verb.toLowerCase() + '.' : 'You are wearing it. Tap to take it off.') : it.note, on, () => { e[it.slot] = on ? '' : id; save(); render(); })); }
     const missing = Object.keys(ITEMS).filter((id) => !B.own[id]).length;
-    body.append(el('p', null, el('b', null, 'Hold 手に持つ')), hold, foods ? null : el('p', { class: 'src' }, 'No food in the bag. Every dish you buy at a counter or a food stall puts a portion in here.'), el('p', null, el('b', null, 'Wear 身につける')), wear,
+    body.append(el('p', null, el('b', null, 'Hold 手に持つ')), hold, foods ? '' : el('p', { class: 'src' }, 'No food in the bag. Every dish you buy at a counter or a food stall puts a portion in here.'), el('p', null, el('b', null, 'Wear 身につける')), wear,
       el('p', { class: 'src' }, missing ? missing + ' more things to find: turn the gachapon and play the claw game in any game centre (ゲームセンター).' : 'You have everything. Chura!'));
-    const arc = nearestArcade(); if (arc && !INSIDE) body.append(el('div', { class: 'acts' }, row('🕹️', 'Go to the nearest game centre', arc.name + ' · ' + fmtDist(arc.dist) + ' away. Look for the pink and blue shopfront.', false, () => travelTo(arc.x + 7, arc.z + 7, 'Off to ' + arc.name + '…'))));
   };
-  render();
-  openModal(el('div', null, el('div', { class: 'head' }, el('div', { class: 'seal' }, el('span', null, '🎒'), el('small', null, 'BAG')), el('div', null, el('h2', { id: 'mTitle' }, 'Your bag', el('small', null, 'かばん · others see what you hold and wear')))), body));
+  const activities = () => {
+    const go = el('div', { class: 'acts' }); body.append(go);
+    let beach = null; for (const p of PLACES) if (p.cat === 'beach' && (!beach || p.dist < beach.dist)) beach = p;
+    if (!INSIDE && atShore()) go.append(row('🚤', 'Water sports', 'You are at the shore: water ski, wakeboard, banana boat or parasail.', false, openSports));
+    else if (beach && beach.dist < 90) go.append(row('🚤', 'Water sports', 'You are at ' + beach.en + '. Walk down to the water to start.', false, closeModal));
+    else if (beach) go.append(row('🚤', 'Water sports', 'Go to ' + beach.en + ' · ' + fmtDist(beach.dist) + ' away', false, () => travelTo(beach.x, beach.z, 'Off to ' + beach.en + '…')));
+    const arc = nearestArcade(); if (arc && !INSIDE) go.append(row('🕹️', 'Game centre', 'Go to ' + arc.name + ' · ' + fmtDist(arc.dist) + ' away', false, () => travelTo(arc.x + 7, arc.z + 7, 'Off to ' + arc.name + '…')));
+    body.append(passportBody(sub || 0));
+  };
+  if (page) activities(); else render();
+  const tabs = el('div', { class: 'tabs', role: 'tablist' }); ['🎒 Items', '🌺 Activities'].forEach((n, i) => tabs.append(el('button', { role: 'tab', 'aria-selected': String(i === page), on: { click: () => openBag(i) } }, n)));
+  openModal(el('div', null, el('div', { class: 'head' }, el('div', { class: 'seal' }, el('span', null, '🎒'), el('small', null, 'BAG')), el('div', null, el('h2', { id: 'mTitle' }, 'Your bag', el('small', null, 'かばん')))), tabs, body));
 }
 
 /* ---------- emote panel ---------- */

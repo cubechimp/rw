@@ -68,7 +68,7 @@ addEventListener('keydown', (e) => {
   if (!started) return;
   if (e.code === 'Escape' && modalOpen) closeModal();
   if (modalOpen) return;
-  if (e.code === 'KeyE') doAction(); if (e.code === 'KeyM') openMap(); if (e.code === 'KeyP') openPassport(); if (e.code === 'KeyI') openBag(); if (e.code === 'KeyQ') useItem(); if (e.code === 'KeyT') toggleEmotes(); if (e.code === 'Space') { e.preventDefault(); jump(); }
+  if (e.code === 'KeyE') doAction(); if (e.code === 'KeyM') { miniPin = !miniPin; miniSync(); } if (e.code === 'KeyP') openBag(1); if (e.code === 'KeyI') openBag(); if (e.code === 'KeyQ') useItem(); if (e.code === 'KeyT') toggleEmotes(); if (e.code === 'Space') { e.preventDefault(); jump(); }
   if (INSIDE || P.tow) return;
   if (e.code === 'KeyF') toggleFly();
   if (P.mode === 'land' && !P.fly) { if (e.code === 'KeyB' || e.code === 'Digit1') setLand('bike'); if (e.code === 'KeyK' || e.code === 'Digit2') setLand('kart'); if (e.code === 'KeyC' || e.code === 'Digit3') setLand('kei'); }
@@ -92,8 +92,6 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; inp.boos
   for (const ev of ['pointerup', 'pointercancel']) bb.addEventListener(ev, () => { inp.boost = false; bb.classList.remove('on'); });
   $('#bJump').addEventListener('click', jump); for (const b of document.querySelectorAll('[data-land]')) b.addEventListener('click', () => setLand(b.dataset.land)); $('#bFly').addEventListener('click', toggleFly);
   $('#style').addEventListener('click', () => { S.gba = !S.gba; applyStyle(); save(); }); $('#act').addEventListener('click', doAction);
-  $('#bMap').addEventListener('click', openMap); $('#bBook').addEventListener('click', openPassport);
-  $('#bSky').addEventListener('click', () => { moodAuto = false; moodT = (Math.floor(moodT) + 1) % 3; const m = MOODS[Math.floor(moodT)]; toast(m.name, m.jp); });
   $('#bSnd').addEventListener('click', () => { S.muted = !S.muted; if (master) master.gain.value = S.muted ? 0 : .8; $('#sndw').style.display = S.muted ? 'none' : ''; save(); });
   for (const b of document.querySelectorAll('[data-craft]')) b.addEventListener('click', () => setCraft(b.dataset.craft));
   for (const b of document.querySelectorAll('[data-e]')) b.addEventListener('click', () => sayEmote(+b.dataset.e));
@@ -311,40 +309,15 @@ function openSanshin() {
   NOTES.forEach((f, i) => pads.append(el('button', { class: 'pad', on: { pointerdown: (e) => { pluck(i, .6); played++; e.currentTarget.classList.add('hit'); const b = e.currentTarget; setTimeout(() => b.classList.remove('hit'), 120); if (played === 12) { msg.textContent = 'That is a song. When the tempo rises, everyone stands up for kachāshī.'; S.words.kachashi = 1; S.sanshin = 1; save(); } } } }, KUNKUNSHI[i], el('small', null, SOLFA[i] + (i > 4 ? '′' : '')))));
   openModal(el('div', null, el('h2', { id: 'mTitle' }, 'Sanshin', el('small', null, '三線')), msg, pads));
 }
-function openPassport(tab) {
-  tab = typeof tab === 'number' ? tab : 0; const body = el('div');
+function passportBody(tab) {      // stamps, food, words and sea life: shown under Activities in the bag
+  const body = el('div');
   const names = ['Stamps ' + Object.keys(S.stamps).length + '/' + PLACES.length, 'Food ' + Object.keys(S.foods).length + '/' + Object.keys(DATA.foods).length, 'Words ' + Object.keys(S.words).length + '/' + Object.keys(DATA.words).length, 'Sea life ' + Object.keys(S.fish).length + '/' + DATA.fish.length];
-  const tabs = el('div', { class: 'tabs', role: 'tablist' }); names.forEach((n, i) => tabs.append(el('button', { role: 'tab', 'aria-selected': String(i === tab), on: { click: () => openPassport(i) } }, n)));
+  const tabs = el('div', { class: 'tabs', role: 'tablist' }); names.forEach((n, i) => tabs.append(el('button', { role: 'tab', 'aria-selected': String(i === tab), on: { click: () => openBag(1, i) } }, n)));
   if (tab === 0) { const g = el('div', { class: 'grid' }); for (const p of PLACES) g.append(el('div', { style: 'text-align:center;font-size:11px' }, seal(p, !!S.stamps[p.id]), el('div', { style: 'margin-top:4px' }, S.stamps[p.id] ? p.en : DATA.regions[p.region].name))); body.append(g); }
   if (tab === 1) { const l = el('div', { class: 'list' }); for (const k in DATA.foods) { const f = DATA.foods[k], on = S.foods[k]; l.append(el('div', { class: 'item' + (on ? '' : ' off') }, el('span', { class: 'ic' }, on ? f[0] : '🍽'), el('span', null, el('b', null, on ? f[1] + ' ' + f[2] : 'Not tasted yet'), on ? el('div', null, f[3]) : null))); } body.append(l); }
   if (tab === 2) { const l = el('div', { class: 'list' }); for (const k in DATA.words) { const w = DATA.words[k], on = S.words[k]; l.append(el('div', { class: 'item' + (on ? '' : ' off') }, el('span', null, el('b', null, on ? w[0] + '  ' + w[1] : '· · ·'), on ? el('div', null, w[2]) : null))); } body.append(l); }
   if (tab === 3) { const l = el('div', { class: 'list' }); DATA.fish.forEach((f, i) => { const on = S.fish[i]; l.append(el('div', { class: 'item' + (on ? '' : ' off') }, el('span', { class: 'ic' }, on ? (i === 5 ? '🐢' : i === 7 ? '🐍' : '🐠') : '🌊'), el('span', null, el('b', null, on ? f[0] + ' ' + f[1] : 'Not met yet'), on ? el('div', null, f[2]) : el('div', null, 'Stop over a reef and snorkel.')))); }); body.append(l); }
-  openModal(el('div', null, el('h2', { id: 'mTitle' }, nickOf(S.name) + '’s passport', el('small', null, '島のパスポート')), tabs, body));
-}
-function openMap(region, sel) {
-  region = typeof region === 'number' ? region : regionAt(P.x, P.z); const R = DATA.regions[region], b = R.b, bw = b[2] - b[0], bh = b[3] - b[1];
-  const tabs = el('div', { class: 'tabs', role: 'tablist' }); DATA.regions.forEach((r, i) => tabs.append(el('button', { role: 'tab', 'aria-selected': String(i === region), on: { click: () => openMap(i) } }, r.name)));
-  const W = 1040, H = Math.round(W * bh / bw), cv = el('canvas', { id: 'map', width: W, height: H }), c = cv.getContext('2d'), sc = W / bw;
-  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2aa6ff'); g.addColorStop(1, '#0a63cf'); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  for (const pass of [0, 1]) {
-    c.beginPath();
-    for (const r of coarseRings) { if (r.bb[2] < b[0] || r.bb[0] > b[2] || r.bb[3] < b[1] || r.bb[1] > b[3]) continue; for (let i = 0; i < r.n; i++) { const x = (r.xs[i] - b[0]) * sc, y = (r.zs[i] - b[1]) * sc; if (i) c.lineTo(x, y); else c.moveTo(x, y); } c.closePath(); }
-    if (pass === 0) { c.lineWidth = 14; c.strokeStyle = 'rgba(110,245,225,.55)'; c.lineJoin = 'round'; c.stroke(); } else { c.fillStyle = '#8fe01f'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#fff6d8'; c.stroke(); }
-  }
-  const wrap = el('div', { id: 'mapwrap' }, cv), detail = el('div', { class: 'acts' });
-  const pos = (x, z) => `left:${((x - b[0]) / bw * 100).toFixed(2)}%;top:${((z - b[1]) / bh * 100).toFixed(2)}%`;
-  const inB = (x, z) => x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3];
-  const show = (p) => { detail.textContent = ''; for (const d of wrap.querySelectorAll('.dot')) d.classList.toggle('sel', d.dataset.id === p.id);
-    detail.append(el('div', { class: 'item' }, el('span', null, el('b', null, p.en + ' ' + p.jp), el('div', null, (S.stamps[p.id] ? 'Stamped. ' : 'Not visited yet. ') + fmtDist(Math.hypot(p.x - P.x, p.z - P.z)) + ' from you at true scale.'))),
-      el('button', { class: 'act', on: { click: () => travelTo(p.x, p.z, 'Sailing to ' + p.en + '…') } }, el('span', { class: 'ic' }, '⛴'), el('span', null, el('b', null, 'Take the ferry here'), el('small', null, 'Or ride there yourself. It is a real distance.')))); };
-  let n = 0; const list = el('div', { class: 'tabs' });
-  for (const p of PLACES) { if (p.region !== region) continue; n++; const num = String(n);
-    wrap.append(el('button', { class: 'dot' + (S.stamps[p.id] ? ' seen' : ''), style: pos(p.x, p.z), 'data-id': p.id, 'aria-label': p.en, on: { click: () => show(p) } }, num));
-    list.append(el('button', { on: { click: () => show(p) } }, num + ' ' + p.en)); }
-  if (inB(P.x, P.z)) wrap.append(el('div', { class: 'dot peer', style: pos(P.x, P.z) + ';background:#fff', title: 'You' }));
-  for (const r of remotes.values()) if (inB(r.x, r.z)) wrap.append(el('button', { class: 'dot peer', style: pos(r.x, r.z), 'aria-label': r.name, title: r.name, on: { click: () => { detail.textContent = ''; detail.append(el('button', { class: 'act', on: { click: () => travelTo(r.x + 6, r.z + 6, 'Going to say haisai…') } }, el('span', { class: 'ic' }, '👋'), el('span', null, el('b', null, 'Join ' + r.name), el('small', null, 'Ichariba chōdē: once we meet, we are family.')))); } } }));
-  openModal(el('div', null, el('h2', { id: 'mTitle' }, R.name, el('small', null, R.jp + ' · ' + Math.round(bw * WS / 1000) + ' km across')), tabs, wrap, list, detail));
-  if (sel) show(sel);
+  return el('div', null, tabs, body);
 }
 
 /* ---------------- HUD ---------------- */
@@ -354,49 +327,84 @@ function updateHud(dt) {
   hudT -= dt; const a = currentAction(), ab = $('#act'); ab.hidden = !a; if (a && ab.textContent !== a.label) ab.textContent = a.label; syncRideButtons(); const hb = $('#bJump'), ch = canHop(); if (hb.hidden === ch) hb.hidden = !ch; const jl = P.mode === 'land' && !LAND[P.land] ? 'Jump' : 'Spin'; if (hb.firstChild.textContent !== jl) hb.firstChild.textContent = jl;
   if (hudT > 0) return; hudT = .25; P.shore = !INSIDE && !P.fly && !P.tow && atShore();
   let code = ''; for (const r of muniRings) { if (P.x < r.bb[0] || P.x > r.bb[2] || P.z < r.bb[1] || P.z > r.bb[3]) continue; if (inRing(r, P.x, P.z)) { code = r.code; break; } }
-  const ll = xz2ll(P.x, P.z), loc = $('#loc'), m = DATA.muni[code];
-  loc.firstChild.textContent = INSIDE ? INSIDE.q.name : P.tow ? P.tow.K.label + ' ' + P.tow.K.jp : m ? m[1] + ' ' + m[0] : 'On the water 海上'; loc.lastChild.textContent = INSIDE ? (INSIDE.q.addr || SHOP[INSIDE.q.kind].label).slice(0, 44) : P.tow ? towHud() : P.fly ? 'Altitude ' + Math.round(P.y * WS) + ' m · ' + Math.round(P.speed * WS * 3.6) + ' km/h' : ll[1].toFixed(4) + '°N  ' + ll[0].toFixed(4) + '°E';
+  const loc = $('#loc'), m = DATA.muni[code];
+  loc.firstChild.textContent = INSIDE ? INSIDE.q.name : P.tow ? P.tow.K.label + ' ' + P.tow.K.jp : m ? m[1] + ' ' + m[0] : 'On the water 海上'; loc.lastChild.textContent = INSIDE ? (INSIDE.q.addr || SHOP[INSIDE.q.kind].label).slice(0, 44) : P.tow ? towHud() : P.fly ? 'Altitude ' + Math.round(P.y * WS) + ' m · ' + Math.round(P.speed * WS * 3.6) + ' km/h' : '';
   if (code !== curMuni) { curMuni = code; }
-  const tp = nearestPlace(true) || nearestPlace(false), tg = $('#target');
-  if (tp) { const br = Math.atan2(tp.x - P.x, -(tp.z - P.z)) - cam.yaw; tg.firstChild.style.transform = `rotate(${br}rad)`; tg.lastChild.textContent = tp.en + ' · ' + fmtDist(tp.dist); }
+  const tg = $('#target');      // only there while you follow a place picked on the map
+  if (guide) { guide.dist = Math.hypot(guide.x - P.x, guide.z - P.z); if (guide.dist < 60) { toast('You made it!', guide.en); guide = null; } }
+  tg.hidden = !guide; if (guide) { tg.firstChild.style.transform = `rotate(${Math.atan2(guide.x - P.x, -(guide.z - P.z)) - cam.yaw}rad)`; tg.lastChild.textContent = guide.en + ' · ' + fmtDist(guide.dist); }
   $('#glass').textContent = S.glass;
   $('#buff').textContent = (P.buffT > 0 ? 'Māsan boost ' : '') + (P.luckT > 0 ? 'Shisa luck ×2' : '');
-  $('#online').textContent = ROOM ? (onlineN > 1 ? onlineN + ' islanders online' : 'Online · just you so far') : 'Solo session';
+  $('#online').hidden = !(ROOM && onlineN > 1); $('#online').textContent = onlineN + ' islanders online';
   drawMini();
 }
-/* Minimap, north up. Small by default; hovering or tapping it makes it big, and the slider (or the mouse wheel) sets how much it shows. */
-let miniPin = false, miniHover = false;
-const miniBox = $('#miniBox'), miniZoom = $('#miniZoom');
-function miniRadius() { const v = S.miniZ === undefined ? 53 : clamp(+S.miniZ || 0, 0, 100); return 40000 * Math.pow(.01, v / 100); }      // 40 km zoomed right out, 400 m right in
+/* Minimap, north up. Small by default; hovering or tapping it makes it big. Then: drag to look around, slider or wheel to zoom, tap a place for its card. */
+let miniPin = false, miniHover = false, miniX = 0, miniZ = 0, miniSel = null, miniHits = [], miniDrag = null, guide = null;
+const miniBox = $('#miniBox'), miniZoom = $('#miniZoom'), miniCard = $('#miniCard');
+const miniV = () => S.mapZ === undefined ? 67 : clamp(+S.mapZ || 0, 0, 100);
+function miniRadius(big) { const R = 260000 * Math.pow(400 / 260000, miniV() / 100); return big ? R : Math.min(R, 20000); }      // the whole prefecture zoomed right out, 400 m right in
 function drawMini() {
-  const S2 = mini.width, big = S2 > 300, R = miniRadius(), k = S2 / 2 / R; mc.fillStyle = '#1b8fee'; mc.fillRect(0, 0, S2, S2); mc.beginPath();
-  for (const r of coastRings) { if (r.bb[2] < P.x - R || r.bb[0] > P.x + R || r.bb[3] < P.z - R || r.bb[1] > P.z + R) continue; for (let i = 0; i < r.n; i++) { const x = (r.xs[i] - P.x) * k + S2 / 2, y = (r.zs[i] - P.z) * k + S2 / 2; if (i) mc.lineTo(x, y); else mc.moveTo(x, y); } mc.closePath(); }
-  mc.lineWidth = 9; mc.strokeStyle = 'rgba(110,245,225,.6)'; mc.lineJoin = 'round'; mc.stroke(); mc.fillStyle = '#8fe01f'; mc.fill(); mc.lineWidth = 1.5; mc.strokeStyle = '#fff6d8'; mc.stroke();
-  const near = [];
-  for (const p of PLACES) { if (p.dist > R) continue; const x = (p.x - P.x) * k + S2 / 2, y = (p.z - P.z) * k + S2 / 2; near.push([p.dist, x, y, p.en]); mc.beginPath(); mc.arc(x, y, 6, 0, 6.3); mc.fillStyle = S.stamps[p.id] ? '#19c8ff' : '#ff4fa3'; mc.fill(); mc.lineWidth = 2; mc.strokeStyle = '#fff'; mc.stroke(); }
-  for (const r of remotes.values()) { const dx = r.x - P.x, dz = r.z - P.z; if (Math.abs(dx) > R || Math.abs(dz) > R) continue; mc.beginPath(); mc.arc(dx * k + S2 / 2, dz * k + S2 / 2, 5, 0, 6.3); mc.fillStyle = '#eaff7a'; mc.fill(); mc.strokeStyle = '#2c9a14'; mc.stroke(); }
+  const S2 = mini.width, big = S2 > 300, R = miniRadius(big), k = S2 / 2 / R, CX = P.x + (big ? miniX : 0), CZ = P.z + (big ? miniZ : 0), sx = (x) => (x - CX) * k + S2 / 2, sy = (z) => (z - CZ) * k + S2 / 2;
+  mc.fillStyle = '#1b8fee'; mc.fillRect(0, 0, S2, S2); mc.beginPath();
+  for (const r of R > 15000 ? coarseRings : coastRings) { if (r.bb[2] < CX - R || r.bb[0] > CX + R || r.bb[3] < CZ - R || r.bb[1] > CZ + R) continue; for (let i = 0; i < r.n; i++) { const x = sx(r.xs[i]), y = sy(r.zs[i]); if (i) mc.lineTo(x, y); else mc.moveTo(x, y); } mc.closePath(); }
+  mc.lineWidth = R > 60000 ? 4 : 9; mc.strokeStyle = 'rgba(110,245,225,.6)'; mc.lineJoin = 'round'; mc.stroke(); mc.fillStyle = '#8fe01f'; mc.fill(); mc.lineWidth = 1.5; mc.strokeStyle = '#fff6d8'; mc.stroke();
+  miniHits = [];
+  for (const p of PLACES) { if (Math.abs(p.x - CX) > R || Math.abs(p.z - CZ) > R) continue; miniHits.push({ x: sx(p.x), y: sy(p.z), p }); }
+  for (const [id, r] of remotes) { if (Math.abs(r.x - CX) > R || Math.abs(r.z - CZ) > R) continue; miniHits.push({ x: sx(r.x), y: sy(r.z), peer: id }); }
+  const isSel = (q) => miniSel && (q.p ? miniSel.p === q.p : miniSel.peer === q.peer), far = R > 60000 ? .72 : 1;
+  miniHits.sort((a, b) => isSel(a) - isSel(b));      // the picked one goes on top
+  for (const q of miniHits) {
+    const on = big && isSel(q), r = (big ? 13 * far : 6) * (on ? 1.35 : 1); mc.beginPath(); mc.arc(q.x, q.y, r, 0, 6.3); mc.fillStyle = on ? '#ffd23c' : q.peer ? '#eaff7a' : S.stamps[q.p.id] ? '#19c8ff' : '#ff4fa3'; mc.fill(); mc.lineWidth = big ? 4 * far : 2; mc.strokeStyle = q.peer ? '#2c9a14' : '#fff'; mc.stroke();
+  }
   if (big) {      // room for names, a scale bar and a north mark
     mc.font = '800 21px ' + getComputedStyle(document.body).fontFamily; mc.textAlign = 'center'; mc.textBaseline = 'bottom'; mc.lineJoin = 'round';
-    near.sort((a, b) => a[0] - b[0]); for (const q of near.slice(0, 7)) { const t = q[3].length > 22 ? q[3].slice(0, 21) + '…' : q[3]; mc.lineWidth = 5; mc.strokeStyle = 'rgba(255,255,255,.92)'; mc.strokeText(t, q[1], q[2] - 9); mc.fillStyle = '#0b3f9e'; mc.fillText(t, q[1], q[2] - 9); }
-    let bar = 100; for (const m of [200, 500, 1000, 2000, 5000, 10000, 20000]) if (m * k < S2 * .3) bar = m;
-    const bw = bar * k, bx = S2 / 2 - bw / 2, by = S2 - 54, lab = bar >= 1000 ? bar / 1000 + ' km' : bar + ' m';
-    mc.lineCap = 'round'; mc.beginPath(); mc.moveTo(bx, by); mc.lineTo(bx + bw, by); mc.lineWidth = 9; mc.strokeStyle = '#fff'; mc.stroke(); mc.lineWidth = 4; mc.strokeStyle = '#0b3f9e'; mc.stroke(); mc.lineCap = 'butt';
-    mc.lineWidth = 5; mc.strokeStyle = 'rgba(255,255,255,.92)'; mc.strokeText(lab, S2 / 2, by - 8); mc.fillStyle = '#0b3f9e'; mc.fillText(lab, S2 / 2, by - 8);
-    mc.strokeText('N', S2 / 2, 44); mc.fillText('N', S2 / 2, 44);
+    let bar = 100; for (const m of [200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000]) if (m * k < S2 * .3) bar = m;
+    const bw = bar * k, bx = S2 / 2 - bw / 2, by = S2 - 24, lab = bar >= 1000 ? bar / 1000 + ' km' : bar + ' m', used = [[S2 / 2 - 80, by - 36, S2 / 2 + 80, S2], [0, 0, 44, 40]];
+    const ink = (t, x, y) => { mc.lineWidth = 5; mc.strokeStyle = 'rgba(255,255,255,.92)'; mc.strokeText(t, x, y); mc.fillStyle = '#0b3f9e'; mc.fillText(t, x, y); };
+    const order = miniHits.filter((q) => q.p).sort((a, b) => isSel(b) - isSel(a) || Math.hypot(a.x - S2 / 2, a.y - S2 / 2) - Math.hypot(b.x - S2 / 2, b.y - S2 / 2));
+    for (const q of order) {      // names that would sit on another name are left out until you zoom in
+      const t = q.p.en.length > 24 ? q.p.en.slice(0, 23) + '…' : q.p.en, w = mc.measureText(t).width / 2 + 5, x = clamp(q.x, w, S2 - w), below = q.y < 44, y = below ? q.y + 40 : q.y - 15, box = [x - w, y - 24, x + w, y + 2];
+      if (used.some((o) => o[0] < box[2] && o[2] > box[0] && o[1] < box[3] && o[3] > box[1])) continue; used.push(box); ink(t, x, y);
+    }
+    mc.lineCap = 'round'; mc.beginPath(); mc.moveTo(bx, by); mc.lineTo(bx + bw, by); mc.lineWidth = 9; mc.strokeStyle = '#fff'; mc.stroke(); mc.lineWidth = 4; mc.strokeStyle = '#0b3f9e'; mc.stroke(); mc.lineCap = 'butt'; ink(lab, S2 / 2, by - 8); ink('N', 24, 34);
   }
-  mc.save(); mc.translate(S2 / 2, S2 / 2); mc.rotate(P.h); mc.beginPath(); mc.moveTo(0, -11); mc.lineTo(7, 8); mc.lineTo(0, 4); mc.lineTo(-7, 8); mc.closePath(); mc.fillStyle = '#fff'; mc.fill(); mc.lineWidth = 2; mc.strokeStyle = '#0a56d8'; mc.stroke(); mc.restore();
+  const px = sx(P.x), py = sy(P.z), f = !big ? 1 : miniHits.some((q) => Math.hypot(q.x - px, q.y - py) < 16) ? .95 : 1.6; mc.save(); mc.translate(px, py);      // smaller on top of a dot, so the dot still shows
+  mc.scale(f, f); mc.rotate(P.h); mc.beginPath(); mc.moveTo(0, -11); mc.lineTo(7, 8); mc.lineTo(0, 4); mc.lineTo(-7, 8); mc.closePath(); mc.fillStyle = '#fff'; mc.fill(); mc.lineWidth = 2; mc.strokeStyle = '#0a56d8'; mc.stroke(); mc.restore();
+}
+function miniPick(q) {      // the card under the map
+  miniSel = q ? (q.p ? { p: q.p } : { peer: q.peer }) : null; miniCard.hidden = !q; miniCard.textContent = '';
+  if (q) {
+    const r = q.peer ? remotes.get(q.peer) : null, t = q.p || r; if (!t) { miniSel = null; miniCard.hidden = true; return; }
+    const shut = () => { miniPin = miniHover = false; miniSync(); }, d = fmtDist(Math.hypot(t.x - P.x, t.z - P.z)) + ' away', off = r ? 6 : 0;
+    miniCard.append(el('b', null, r ? r.name : t.en + ' ' + t.jp), el('small', null, r ? d : d + (S.stamps[t.id] ? ' · stamp collected' : ' · no stamp yet')),
+      el('div', null, el('button', { class: 'main', on: { click: () => { shut(); guide = null; travelTo(t.x + off, t.z + off, r ? 'Going to say haisai…' : 'Sailing to ' + t.en + '…'); } } }, r ? 'Join' : 'Go there now'),
+        r ? null : el('button', { on: { click: () => { guide = guide === t ? null : t; shut(); } } }, guide === t ? 'Stop guiding' : 'Guide me')));
+  }
+  drawMini();
 }
 function miniSync() {
-  const big = miniPin || miniHover; if (miniBox.classList.contains('big') === big) return;
-  miniBox.classList.toggle('big', big); miniBox.parentNode.classList.toggle('front', big); $('#miniZoomRow').hidden = !big; mini.width = mini.height = big ? 600 : 208; drawMini();
+  const big = miniPin || miniHover || !!miniDrag; if (miniBox.classList.contains('big') === big) return;
+  miniBox.classList.toggle('big', big); miniBox.parentNode.classList.toggle('front', big); $('#miniZoomRow').hidden = !big; miniZoom.value = miniV(); mini.width = mini.height = big ? 600 : 208; miniX = miniZ = 0; miniSel = null; miniCard.hidden = true; drawMini();
 }
-function miniSetZoom(v, keep) { S.miniZ = clamp(Math.round(v), 0, 100); miniZoom.value = S.miniZ; drawMini(); if (keep) save(); }
-miniZoom.value = S.miniZ === undefined ? 53 : clamp(+S.miniZ || 0, 0, 100);
+function miniSetZoom(v, keep) { S.mapZ = clamp(Math.round(v), 0, 100); miniZoom.value = S.mapZ; drawMini(); if (keep) save(); }
 miniBox.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { miniHover = true; miniSync(); } });
 miniBox.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { miniHover = false; miniSync(); } });
-mini.addEventListener('click', () => { miniPin = !miniPin; miniSync(); });      // a tap (or click) keeps it open; another closes it
-canvas.addEventListener('pointerdown', (e) => { if (miniPin && e.pointerType !== 'mouse') { miniPin = false; miniSync(); } });      // on a phone, touching the game closes it again
-miniBox.addEventListener('wheel', (e) => { e.preventDefault(); miniSetZoom((S.miniZ === undefined ? 53 : +S.miniZ) - Math.sign(e.deltaY) * 4, true); }, { passive: false });
+mini.addEventListener('pointerdown', (e) => { miniDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: miniX, oz: miniZ, big: miniBox.classList.contains('big'), moved: false }; mini.setPointerCapture(e.pointerId); });
+mini.addEventListener('pointermove', (e) => {
+  const c = mini.getBoundingClientRect(), g = miniDrag;
+  if (!g) { if (mini.width > 300) mini.style.cursor = miniAt(e, c) ? 'pointer' : 'grab'; return; }
+  if (g.id !== e.pointerId || !g.big) return; const dx = e.clientX - g.x, dy = e.clientY - g.y; if (!g.moved && Math.hypot(dx, dy) < 7) return;
+  g.moved = true; const m = 2 * miniRadius(true) / c.width; miniX = g.ox - dx * m; miniZ = g.oz - dy * m; drawMini();
+});
+function miniAt(e, c) { const f = mini.width / c.width, x = (e.clientX - c.left) * f, y = (e.clientY - c.top) * f; let best = null, bd = 22 * f; for (const q of miniHits) { const d = Math.hypot(q.x - x, q.y - y); if (d < bd) { bd = d; best = q; } } return best; }      // a finger-sized target around each dot
+mini.addEventListener('pointerup', (e) => {
+  const g = miniDrag; if (!g || g.id !== e.pointerId) return; miniDrag = null; if (g.moved) { miniSync(); return; }
+  if (!g.big) { miniPin = true; miniSync(); return; }      // first tap opens it
+  const q = miniAt(e, mini.getBoundingClientRect()); if (q) { miniPin = true; miniPick(q); } else if (miniSel) miniPick(null); else { miniPin = !miniPin; miniSync(); }      // then: a place, or an empty spot to close
+});
+mini.addEventListener('pointercancel', () => { miniDrag = null; miniSync(); });
+canvas.addEventListener('pointerdown', () => { if (miniPin) { miniPin = false; miniSync(); } });      // touching the game closes it
+miniBox.addEventListener('wheel', (e) => { e.preventDefault(); miniSetZoom(miniV() - Math.sign(e.deltaY) * 4, true); }, { passive: false });
 miniZoom.addEventListener('input', () => miniSetZoom(+miniZoom.value));
 miniZoom.addEventListener('change', () => { miniSetZoom(+miniZoom.value, true); miniZoom.blur(); });      // give the arrow keys back to the game
 
@@ -474,7 +482,7 @@ async function boot(data) {
   applyMood(false); requestAnimationFrame(frame);
   const go = $('#go'); go.disabled = false; go.textContent = 'Haisai! Dive in';
   initRoom(); setInterval(() => { if (started) save(); }, 6000);
-  window.__rw = { P, S, cam, camera, renderer, NAHA, nahaReady, nahaPick, nahaBlocked, toggleBike, toggleFly, setLand, TRAFFIC, KIT, INST, ST, YUI, YUIAT: yuiAt, startTow, endTow, openSports, atShore, seaNear, enterShop, leaveShop, openShop, openBiz, shopsAtDoor, currentAction, get inside() { return INSIDE; }, INST, startDive, setMood: (m) => { moodAuto = false; moodT = m; }, travelTo, setPos, openPlace, openMap, openPassport, PLACES, get frames() { return frameCount; } };
+  window.__rw = { P, S, cam, camera, renderer, NAHA, nahaReady, nahaPick, nahaBlocked, toggleBike, toggleFly, setLand, TRAFFIC, KIT, INST, ST, YUI, YUIAT: yuiAt, startTow, endTow, openSports, atShore, seaNear, enterShop, leaveShop, openShop, openBiz, shopsAtDoor, currentAction, get inside() { return INSIDE; }, INST, startDive, setMood: (m) => { moodAuto = false; moodT = m; }, travelTo, setPos, openPlace, openBag, mini: { sync: miniSync, pin(v) { miniPin = v; miniSync(); }, places: () => miniHits, get guide() { return guide; } }, PLACES, get frames() { return frameCount; } };
 }
 const HOT = window.claude && window.claude.hot;
 if (HOT && HOT.snapshot) HOT.snapshot(() => JSON.parse(JSON.stringify(S)));

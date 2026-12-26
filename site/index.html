@@ -54,6 +54,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #mini{width:104px;height:104px;border-radius:50%;border:2px solid rgba(255,255,255,.95);
   box-shadow:0 6px 16px rgba(5,40,110,.4),inset 0 0 12px rgba(255,255,255,.5)}
 #mini{cursor:pointer;touch-action:none;transition:width .16s ease,height .16s ease}
+#miniBox.big+.stats{display:none}
 #miniBox{display:flex;flex-direction:column;gap:6px;align-items:stretch}
 #miniBox.big #mini{width:min(300px,62vw,50vh);height:min(300px,62vw,50vh)}
 .tl.front{z-index:6;max-width:none}
@@ -65,12 +66,14 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .tc{left:50%;top:12px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none!important}
 #target{font-size:12px;max-width:44vw;overflow:hidden;text-overflow:ellipsis}
 #target i{display:inline-block;font-style:normal;margin-right:4px;transition:transform .2s}
-.stats{left:12px;top:182px;border-radius:16px;padding:8px 12px;display:flex;flex-direction:column;gap:5px;font-size:13px;min-width:112px}
+.stats{border-radius:16px;padding:6px 12px;display:flex;flex-direction:column;gap:3px;font-size:13px}
 .stats .row{display:flex;align-items:center;gap:6px}
 .orb{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#6fe9ff 40%,#0a86e6);box-shadow:0 0 6px #7ff}
 #energy{height:9px;border-radius:9px;background:rgba(10,60,130,.25);overflow:hidden;flex:1;border:1px solid rgba(255,255,255,.8)}
 #energy i{display:block;height:100%;width:60%;background:linear-gradient(180deg,#eaff9a,var(--lime) 55%,#3fae1c);border-radius:9px}
-#buff{font-size:11px;color:var(--ink-soft);min-height:14px}
+#buff{font-size:11px;color:var(--ink-soft)} #buff:empty,#loc small:empty,#target[hidden],#online[hidden],#miniCard[hidden]{display:none}
+#miniCard{border-radius:14px;padding:9px 12px;font-size:13px;width:min(300px,62vw,50vh);min-width:200px;box-sizing:border-box} #miniCard b{display:block} #miniCard small{color:var(--ink-soft)}
+#miniCard div{display:flex;gap:6px;margin-top:7px} #miniCard button{flex:1;font:inherit;font-size:12px;font-weight:800;min-height:38px;padding:4px 8px;border-radius:8px;border:1.5px solid #5890d8;background:#fff;color:#0b4fb8;cursor:pointer} #miniCard button.main{background:#1f6fd6;color:#fff}
 #stick{left:18px;bottom:22px;width:132px;height:132px;border-radius:50%;touch-action:none;
   background:radial-gradient(circle,rgba(255,255,255,.10) 55%,rgba(255,255,255,.34) 100%);border:1.5px solid rgba(255,255,255,.75)}
 #knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;pointer-events:none;
@@ -86,8 +89,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   background:linear-gradient(180deg,#ffd9ec 0,var(--pink) 38%,#c2187a 100%);border:1.5px solid #fff;
   box-shadow:0 6px 16px rgba(120,10,80,.45),inset 0 10px 8px rgba(255,255,255,.35);text-shadow:0 1px 2px rgba(90,0,60,.6);max-width:64vw;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#emotes{right:14px;top:74px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
-#emotes button{font-size:12px;font-weight:800}
+#emotes{right:12px;top:72px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+#emoGrid button,#bUse{font-size:12px;font-weight:800}
 #emoGrid{display:grid;grid-template-columns:auto auto;gap:5px;justify-items:stretch} #emoGrid[hidden]{display:none}
 #bUse{border-color:#ff4fa3;box-shadow:0 0 0 2px rgba(255,79,163,.45)}
 .act.on{outline:3px solid #ff4fa3;outline-offset:-3px}
@@ -165,12 +168,6 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .item{display:flex;gap:10px;align-items:flex-start;padding:8px 12px;border-radius:14px;background:#fff;border:1px solid #cfeaff;font-size:13px;line-height:1.45}
 .sheet .src{font-size:11px;color:var(--ink-soft);margin:10px 0 0}.item a{color:var(--aqua-deep);font-weight:800}
 .item.off{opacity:.5} .item .ic{font-size:22px;flex:none;width:30px;text-align:center}
-#mapwrap{position:relative;border-radius:16px;overflow:hidden;border:1px solid #9fdcff;background:#1a8ee8}
-#map{display:block;width:100%;height:auto}
-.dot{position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;border:2px solid #fff;background:var(--pink);
-  box-shadow:0 2px 6px rgba(0,30,90,.5),inset 0 6px 5px rgba(255,255,255,.5);font-size:10px;font-weight:800;color:#fff}
-.dot.seen{background:var(--aqua)} .dot.sel{outline:3px solid var(--gold);outline-offset:1px;z-index:2}
-.dot.peer{background:var(--lime);width:16px;height:16px;margin:-8px}
 .pads{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 .pad{aspect-ratio:1;border-radius:18px;font-family:var(--display);font-size:22px;color:#fff;border:1.5px solid #fff;
   background:linear-gradient(180deg,#ffe2a8,var(--gold) 45%,#d05a12);box-shadow:inset 0 10px 8px rgba(255,255,255,.4),0 4px 10px rgba(120,50,0,.35)}
@@ -183,14 +180,14 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @media (max-width:640px){
   .tl{max-width:60vw} #loc{max-width:58vw;overflow:hidden;text-overflow:ellipsis}
   #mini{width:84px;height:84px}
-  .tr{display:grid;grid-template-columns:44px 44px;gap:6px;max-width:none} .tr .bubble{width:44px;height:44px;font-size:18px}
+  .tr .bubble{width:44px;height:44px;font-size:18px}
   .tc{left:106px;top:64px;transform:none;align-items:flex-start}
   #target,#online{max-width:calc(100vw - 232px);overflow:hidden;text-overflow:ellipsis;font-size:11px;padding:5px 10px}
-  #emotes{top:114px} #emotes button{padding:5px 10px;font-size:11px}
-  .stats{top:158px} #toast{top:238px}
+  #emotes{top:64px}
+  #toast{top:200px}
   .bubble.big{width:68px;height:68px;font-size:14px}
 }
-@media (max-height:480px){#mini{width:72px;height:72px}.stats{top:auto;bottom:164px}#stick{width:112px;height:112px}}
+@media (max-height:480px){#miniBox{position:relative} #miniCard{position:absolute;left:calc(100% + 12px);top:0;width:230px}#mini{width:72px;height:72px}#stick{width:112px;height:112px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* ---- pixel menu style (GBA-era RPG look): paper boxes, coloured band, dark outline, hard shadows ---- */
 body.gba{--display:"DotGothic16","M PLUS Rounded 1c",monospace;--body:"DotGothic16","M PLUS Rounded 1c",monospace;font-weight:400}
@@ -215,9 +212,9 @@ body.gba #mini{border-radius:8px;border:2px solid #384858;box-shadow:0 0 0 3px #
 body.gba #stick{background:rgba(248,248,240,.28);border:2px solid #384858} body.gba #knob{background:#5890d8;border:2px solid #384858;box-shadow:inset 0 0 0 2px #a8c8f0}
 body.gba .tabs button{border-radius:6px;background:#f8f8f0;border:2px solid #384858;font-weight:400}
 body.gba .tabs button[aria-selected=true]{background:#c8dcf0;color:#384048;border-color:#384858}
-body.gba .dot{border-radius:4px;border:2px solid #384858;box-shadow:none} body.gba .orb{border-radius:2px;background:#58c8f0;box-shadow:none;border:2px solid #384858}
+body.gba .orb{border-radius:2px;background:#58c8f0;box-shadow:none;border:2px solid #384858}
 body.gba .pad{border-radius:8px;background:#fff4dc;border:2px solid #384858;color:#384048;box-shadow:inset 0 0 0 3px #f0a040,3px 3px 0 rgba(20,30,50,.4)}
-body.gba #title{background:rgba(20,40,90,.22)} body.gba #modal{background:rgba(20,30,50,.45)} body.gba #emotes button{font-weight:400}
+body.gba #title{background:rgba(20,40,90,.22)} body.gba #modal{background:rgba(20,30,50,.45)} body.gba #emoGrid button,body.gba #bUse{font-weight:400}
 body.gba #fade{background:#5890d8;font-family:var(--display)}
 </style>
 </head>
@@ -228,29 +225,24 @@ body.gba #fade{background:#5890d8;font-family:var(--display)}
   <div class="tl">
     <div id="loc" class="glass pill"><b>—</b><small>—</small></div>
     <div id="miniBox">
-      <canvas id="mini" width="208" height="208" role="button" aria-label="Minimap. Hover or tap to enlarge"></canvas>
-      <label id="miniZoomRow" class="glass" hidden><span aria-hidden="true">−</span><input id="miniZoom" type="range" min="0" max="100" step="1" value="53" aria-label="Map zoom"><span aria-hidden="true">+</span></label>
+      <canvas id="mini" width="208" height="208" role="button" aria-label="Minimap. Hover or tap to enlarge, then pick a place"></canvas>
+      <label id="miniZoomRow" class="glass" hidden><span aria-hidden="true">−</span><input id="miniZoom" type="range" min="0" max="100" step="1" value="67" aria-label="Map zoom"><span aria-hidden="true">+</span></label>
+      <div id="miniCard" class="glass" aria-live="polite" hidden></div>
     </div>
+    <div class="stats glass"><div class="row"><span class="orb"></span><b id="glass">0</b></div><div id="buff"></div></div>
   </div>
   <div class="tc">
-    <div id="target" class="glass pill"><i>▲</i><span>—</span></div>
-    <div id="online" class="glass pill">Solo session</div>
+    <div id="target" class="glass pill" hidden><i>▲</i><span>—</span></div>
+    <div id="online" class="glass pill" hidden></div>
   </div>
   <div class="tr">
-    <button class="bubble" id="bMap" aria-label="Island map" title="Island map (M)"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
-    <button class="bubble pink" id="bBook" aria-label="Passport" title="Passport (P)"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 17h6"/></svg></button>
-    <button class="bubble gold" id="bSky" aria-label="Change time of day" title="Time of day"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 17h16M7 17a5 5 0 0110 0M12 5v3M5 9l2 2M19 9l-2 2M8 21h8"/></svg></button>
     <button class="bubble lime" id="bSnd" aria-label="Sound on or off" title="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6L8 10z"/><path id="sndw" d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/></svg></button>
   </div>
   <div id="emotes">
-    <button class="glass pill" id="bEmo" aria-expanded="false" aria-controls="emoGrid" title="Emotes (T)">😊 Emotes</button>
+    <button class="bubble sm" id="bEmo" aria-expanded="false" aria-controls="emoGrid" aria-label="Emotes" title="Emotes (T)"><span>😊</span></button>
     <div id="emoGrid" hidden></div>
-    <button class="glass pill" id="bBag" title="Bag (I)">🎒 Bag</button>
+    <button class="bubble sm" id="bBag" aria-label="Bag and activities" title="Bag and activities (I)"><span>🎒</span></button>
     <button class="glass pill" id="bUse" title="Use what you hold (Q)" hidden>Use</button>
-  </div>
-  <div class="stats glass">
-    <div class="row"><span class="orb"></span><b id="glass">0</b><span>Ryukyu glass</span></div>
-    <div id="buff"></div>
   </div>
   <div id="stick" aria-label="Move"><div id="knob"></div></div>
   <div class="br">
