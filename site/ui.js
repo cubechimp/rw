@@ -449,7 +449,7 @@ function frame(now) {
   if (started) updatePlayer(dt); else { me.position.set(P.x - OX, P.y, P.z - OZ); }
   if (Math.abs(P.x - OX) > 9000 || Math.abs(P.z - OZ) > 9000) rebase(P.x, P.z);
   planChunks(P.x, P.z); pumpChunks(MOBILE ? 5 : 7); if (instDirty) rebuildInstances();
-  updateNaha(P.x, P.z, 1); updateKit(dt); updateTraffic(dt);
+  updateNaha(P.x, P.z, 1); updateKit(dt); updateStreet(dt); updateRail(); updateTraffic(dt);
   updateShore(P.x, P.z, false); shoreRectSync();
   updateCamera(dt);
   const under = camera.position.y < waveH(camera.position.x, camera.position.z, tNow) - .05 && P.diving;
@@ -465,7 +465,7 @@ async function boot(data) {
   if (data && data.stamps) Object.assign(S, data);
   refreshTitle(); applyStyle(); setLand(LAND[S.land] || S.land === 'foot' ? S.land : S.bike === false ? 'foot' : 'bike', true);
   try { await loadWorld(); } catch (e) { $('#go').textContent = 'Could not load the islands. Reload to retry.'; return; }
-  await loadNaha();
+  await loadNaha(); loadRail();
   initPlaces();
   const start = PLACES.find((p) => p.id === 'chatan') || PLACES[0];
   const sp = Array.isArray(S.pos) && isFinite(S.pos[0]) && isFinite(S.pos[1]) ? S.pos : [start.x, start.z];
@@ -474,7 +474,7 @@ async function boot(data) {
   applyMood(false); requestAnimationFrame(frame);
   const go = $('#go'); go.disabled = false; go.textContent = 'Haisai! Dive in';
   initRoom(); setInterval(() => { if (started) save(); }, 6000);
-  window.__rw = { P, S, cam, renderer, NAHA, nahaReady, nahaPick, nahaBlocked, toggleBike, toggleFly, setLand, TRAFFIC, KIT, INST, startTow, endTow, openSports, atShore, seaNear, enterShop, leaveShop, openShop, openBiz, shopsAtDoor, currentAction, get inside() { return INSIDE; }, INST, startDive, setMood: (m) => { moodAuto = false; moodT = m; }, travelTo, setPos, openPlace, openMap, openPassport, PLACES, get frames() { return frameCount; } };
+  window.__rw = { P, S, cam, camera, renderer, NAHA, nahaReady, nahaPick, nahaBlocked, toggleBike, toggleFly, setLand, TRAFFIC, KIT, INST, ST, YUI, YUIAT: yuiAt, startTow, endTow, openSports, atShore, seaNear, enterShop, leaveShop, openShop, openBiz, shopsAtDoor, currentAction, get inside() { return INSIDE; }, INST, startDive, setMood: (m) => { moodAuto = false; moodT = m; }, travelTo, setPos, openPlace, openMap, openPassport, PLACES, get frames() { return frameCount; } };
 }
 const HOT = window.claude && window.claude.hot;
 if (HOT && HOT.snapshot) HOT.snapshot(() => JSON.parse(JSON.stringify(S)));

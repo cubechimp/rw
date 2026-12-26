@@ -337,7 +337,7 @@ function terrainMat(far) {
       void main(){vCol=aCol;vN=normal;vTown=aTown;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
     fragmentShader: `varying vec3 vCol,vN,vW;varying float vTown;uniform float uFar;uniform vec3 uShallow,uDeep;
       #ifdef HAS_ROAD
-      uniform sampler2D uRoad;uniform vec3 uRoadRect;
+      uniform sampler2D uRoad,uCover;uniform vec3 uRoadRect;uniform float uPx;
       #endif
       ${GL_COMMON}
       void main(){
@@ -350,9 +350,16 @@ function terrainMat(far) {
           float dash=step(.5,fract(max(g.x,g.y)/8.))*(1.-smoothstep(.12,.3,rd2));
           col=mix(col,mix(vec3(.40,.41,.50),vec3(1.,.95,.7),dash),road);}
         #ifdef HAS_ROAD
-        {vec2 ruv=(vW.xz-uRoadRect.xy)/uRoadRect.z;float rr=texture2D(uRoad,ruv).r;
-          col=mix(col,vec3(.34,.35,.43)*(.92+.16*vn(vW.xz*.9)),smoothstep(.35,.65,rr));
-          col=mix(col,vec3(.82,.82,.78),smoothstep(.2,.42,rr)*(1.-smoothstep(.42,.6,rr))*.45);}
+        {vec2 ruv=(vW.xz-uRoadRect.xy)/uRoadRect.z;vec2 e=vec2(max(uPx*1.3,.0029),0.);
+          float rr=(texture2D(uRoad,ruv).r*2.+texture2D(uRoad,ruv+e.xy).r+texture2D(uRoad,ruv-e.xy).r+texture2D(uRoad,ruv+e.yx).r+texture2D(uRoad,ruv-e.yx).r+texture2D(uRoad,ruv+e.xx).r+texture2D(uRoad,ruv-e.xx).r)*.125;      // smoothed, so kerbs run straight instead of in steps
+          float nr=1.-smoothstep(25.,70.,distance(vW,cameraPosition)),g1=vn(vW.xz*.35),g2=vn(vW.xz*2.7);
+          vec4 cv=texture2D(uCover,ruv);float jit=(g1-.5)*.5;
+          vec3 pave=vec3(.63,.62,.58)*(.88+.2*g1);pave*=1.-.1*nr*step(.965,max(fract(vW.x*.5),fract(vW.z*.5)));
+          vec3 gc=mix(col,pave,cv.a*.85);gc=mix(gc,vec3(.52,.76,.36)*(.86+.28*g2),smoothstep(.35,.62,cv.r+jit));gc=mix(gc,vec3(.33,.58,.30)*(.8+.35*g2),smoothstep(.35,.62,cv.g+jit));gc=mix(gc,vec3(.78,.62,.44)*(.88+.22*g2),smoothstep(.4,.65,cv.b+jit));
+          col=mix(col,gc,smoothstep(.4,1.2,vW.y));
+          vec3 walk=vec3(.72,.70,.66)*(.93+.12*g1);walk*=1.-.13*nr*step(.92,max(fract(vW.x*1.6),fract(vW.z*1.6)));
+          float road=smoothstep(.47,.53,rr);vec3 tar=vec3(.33,.335,.36)*(.86+.2*vn(vW.xz*.16)+.1*g2*nr);tar=mix(tar,tar*.86,smoothstep(.62,.66,vn(vW.xz*.09+31.)));
+          col=mix(col,walk,smoothstep(.12,.2,rr));col=mix(col,vec3(.62,.62,.61)*(.95+.1*g2),smoothstep(.42,.45,rr)*(1.-road));col=mix(col,tar,road);}
         #endif
         vec3 lit=col*(mix(uAmbGnd,uAmbSky,hemi)+uSunCol*dl);
         if(vW.y<.7&&uFar<.5){

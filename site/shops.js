@@ -103,7 +103,7 @@ function placeShop(q) {
     const x = lx + ux * su + nx * sn, z = lz + uz * su + nz * sn, wx = t.tx * S + x, wz = t.tz * S + z; if (heightAt(wx, wz) < .35 || nahaBlocked(wx, wz, gy + 1)) return;
     xs[k] = x; zs[k++] = z; a0h = Math.min(a0h, x); a1h = Math.max(a1h, x); c0h = Math.min(c0h, z); c1h = Math.max(c1h, z);
   }
-  if (nahaBlocked(q.x, q.z, gy + 1)) return;
+  if (nahaBlocked(q.x, q.z, gy + 1) || (t.roads && onRoad(t, lx, lz, 2.6))) return;      // no stalls in the middle of a street
   const fi = t.foot.length; t.foot.push({ xs, zs, n: 4, a0: a0h, a1: a1h, c0: c0h, c1: c1h, top: gy + 4.2, hut: 1 });
   for (let c = clamp(Math.floor(c0h / 16), 0, 47); c <= clamp(Math.floor(c1h / 16), 0, 47); c++) for (let a = clamp(Math.floor(a0h / 16), 0, 47); a <= clamp(Math.floor(a1h / 16), 0, 47); a++) (t.cg[c * 48 + a] || (t.cg[c * 48 + a] = [])).push(fi);
   doors.push([lx, lz]); q.kit = 1; q.hut = 1; q.kx = q.x + nx * 2.3; q.kz = q.z + nz * 2.3; q.ky = gy; q.kr = Math.atan2(-nx, -nz); q.ks = 1;
