@@ -224,8 +224,8 @@ function initPlaces() {
     const pl = Object.assign({ x: w[0], z: w[1], cx: w[2], cz: w[3] }, d); pl.y = Math.max(.3, heightAt(pl.x, pl.z));
     const g = new T.Group(), face = Math.atan2(pl.cx - pl.x, -(pl.cz - pl.z));   // face the sea
     g.scale.setScalar(PS);
-    if (d.food) { const s = new T.Mesh(sg, objMat); s.rotation.y = -face + Math.PI; s.position.set(Math.sin(face + 1.3) * 7, 0, -Math.cos(face + 1.3) * 7); g.add(s); }
-    for (const sgn of [-1, 1]) { const s = new T.Mesh(hg, objMat); s.scale.setScalar(.62); s.rotation.y = -face + Math.PI; s.position.set(Math.sin(face + sgn * .5 + 3.14) * 6, 0, -Math.cos(face + sgn * .5 + 3.14) * 6); g.add(s); }
+    if (d.food) { const s = new T.Mesh(sg, objMat); s.rotation.y = -face + Math.PI; s.position.set(Math.sin(face + 1.3) * 7, 0, -Math.cos(face + 1.3) * 7); s.userData.st = 1.9; g.add(s); }
+    for (const sgn of [-1, 1]) { const s = new T.Mesh(hg, objMat); s.scale.setScalar(.62); s.rotation.y = -face + Math.PI; s.position.set(Math.sin(face + sgn * .5 + 3.14) * 6, 0, -Math.cos(face + sgn * .5 + 3.14) * 6); s.userData.st = .8; g.add(s); }
     demAt(pl.x, pl.z); const lg = demW > .5 ? null : landmarkGeo(d.lm); if (lg) { const s = new T.Mesh(lg, objMat); s.rotation.y = -face + Math.PI; const off = d.lm === 'torii' ? 9 : d.lm === 'stones' ? 14 : 26; s.position.set(Math.sin(face + 3.14) * off, 0, -Math.cos(face + 3.14) * off); s.position.y = Math.max(0, heightAt(pl.x + s.position.x, pl.z + s.position.z) - pl.y) - .2; g.add(s); }
     const cr = new T.Mesh(crystalGeo, new T.ShaderMaterial({ uniforms: Object.assign({ uTint: { value: new T.Vector3(1, .4, .7) } }, U), vertexShader: objMat.vertexShader,
       fragmentShader: objMat.fragmentShader.replace('varying float vGlow;', 'varying float vGlow;uniform vec3 uTint;').replace('vec3 lit=vCol*', 'vec3 lit=uTint*vCol*').replace('lit+=vCol*vGlow', 'lit+=uTint*vGlow') }));
@@ -237,10 +237,16 @@ function initPlaces() {
   }
 }
 function syncPlaces() { for (const p of PLACES) p.group.position.set(p.x - OX, p.y, p.z - OZ); }
+function settlePlace(p) {      // once the streets around a landmark are known, move its stall and shisa out of the road onto the pavement
+  const S = NAHA.size, k = Math.floor(p.x / S) + '_' + Math.floor(p.z / S), t = NAHA.tiles.get('pref:' + k), nk = NAHA.sets[0] && NAHA.sets[0].idx[k], nt = NAHA.tiles.get('naha:' + k); if (!t || t.state !== 3 || (nk && !(nt && nt.state === 3))) return; p.settled = 1; if (!t.roads) return; const used = [];
+  for (const s of p.group.children) { const r = s.userData.st; if (!r) continue; let x = p.x + s.position.x - t.tx * S, z = p.z + s.position.z - t.tz * S, ok = false;
+    for (let i = 0; i < 24 && !ok; i++) { const a = i * 2.4, d = i * .9, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; let bad = used.some((u) => Math.hypot(u[0] - X, u[1] - Z) < u[2] + r); if (!bad) for (const q of roadsNear(t, X, Z, 14, -1)) if (q.r.w > 3 && q.d < q.r.w / 2 + r) { bad = true; break; } if (!bad) for (const [u, v] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) if (nahaBlocked(t.tx * S + X + u, t.tz * S + Z + v, p.y + 1)) { bad = true; break; } if (!bad) { x = X; z = Z; ok = true; } }
+    s.visible = ok; if (ok) { used.push([x, z, r]); s.position.x = t.tx * S + x - p.x; s.position.z = t.tz * S + z - p.z; s.position.y = groundAt(t.tx * S + x, t.tz * S + z) - p.y; } }
+}
 function updatePlaces(t, px, pz, stamps) {
   for (const p of PLACES) {
     const d = Math.hypot(p.x - px, p.z - pz); p.dist = d; p.group.visible = d < VIEW * 1.6;
-    if (!p.group.visible) continue;
+    if (!p.group.visible) continue; if (!p.settled && d < 420) settlePlace(p);
     p.crystal.rotation.y = t * 1.2; p.crystal.position.y = 9 + Math.sin(t * 1.6 + p.x) * .5;
     const seen = !!stamps[p.id]; p.crystal.material.uniforms.uTint.value.set(seen ? .35 : 1, seen ? .95 : .35, seen ? 1 : .7);
     const s = clamp(d * .11, 3, 1500) / PS; p.label.scale.set(s * p.label.userData.aspect * .5, s * .5, 1); p.label.position.y = 12 + s * .3;

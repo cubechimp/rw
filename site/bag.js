@@ -137,7 +137,7 @@ function bagStep(dt) {      // every frame: wear what is equipped, play out what
     else {
       if (P.use === 1 && P.useItem && P.useItem.startsWith('food:')) {      // the last bite
         const id = P.useItem.slice(5), f = DATA.foods[id];
-        if (f && S.bag[id] > 0) { if (--S.bag[id] <= 0) { delete S.bag[id]; S.eq.hand = ''; } S.foods[id] = 1; P.buffT = 150; ding(990, 1485); toast('Māsan! ' + f[0], f[1] + ' eaten. You move 15% faster for a while.'); learn('maasan'); save(); }
+        if (f && S.bag[id] > 0) { if (--S.bag[id] <= 0) { delete S.bag[id]; S.eq.hand = ''; } tasted(id); P.buffT = 150; ding(990, 1485); toast('Māsan! ' + f[0], f[1] + ' eaten. You move 15% faster for a while.'); learn('maasan'); save(); }
       }
       P.use = 0;
     }

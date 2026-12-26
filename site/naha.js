@@ -174,13 +174,17 @@ function buildNahaTile(t) {
   t.foot = foot;
   while (p < b.length) { const n = b[p++], h = b[p++] / 10, fl = b[p++], xs = new Float32Array(n), zs = new Float32Array(n); let x = 0, z = 0; for (let i = 0; i < n; i++) { x += b[p++]; z += b[p++]; xs[i] = x / 5; zs[i] = z / 5; } emit(xs, zs, n, h, fl); }
   const real = bi; let tex = null, img = null; const RN = MOBILE ? 512 : 1024, RK = RN / S; t.roads = [];
-  if (t.data.r) {       // surveyed road surfaces (Naha)
-    const px = new Uint8Array(S * S), r = t.data.r; let o = 0, v = 0; for (let i = 0; i < r.length; i++) { if (v) px.fill(255, o, o + r[i]); o += r[i]; v ^= 1; }
-    tex = new T.DataTexture(px, S, S, T.RedFormat); tex.magFilter = tex.minFilter = T.LinearFilter; tex.needsUpdate = true;
-  } else if (t.data.v && t.data.v.length) {      // road lines: paint them onto a ground mask
-    const cv = document.createElement('canvas'); cv.width = cv.height = RN; const c = cv.getContext('2d', { willReadFrequently: true }), v = t.data.v; let q = 0;
-    c.fillStyle = '#000'; c.fillRect(0, 0, RN, RN); c.strokeStyle = '#fff'; c.lineCap = c.lineJoin = 'round';
-    while (q < v.length) { const w = v[q++], m = v[q++], pts = new Float32Array(m * 2); let x = 0, z = 0; c.lineWidth = Math.max(1.8, w * RK); c.beginPath(); for (let i = 0; i < m; i++) { x += v[q++]; z += v[q++]; pts[i * 2] = x / 2; pts[i * 2 + 1] = z / 2; if (i) c.lineTo(x / 2 * RK, z / 2 * RK); else c.moveTo(x / 2 * RK, z / 2 * RK); } c.stroke(); t.roads.push({ w, pts }); }
+  /* The ground mask: red is carriageway, green is pavement. In Naha the survey gives the whole street from wall to wall, so the lanes are laid
+     into it from the road lines and what is left over beside a main road is its pavement. */
+  if (t.data.r || t.data.v && t.data.v.length) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = RN; const c = cv.getContext('2d', { willReadFrequently: true }), v = t.data.v || t.data.rv || [], L = []; let q = 0; c.lineCap = c.lineJoin = 'round';
+    while (q < v.length) { const w = v[q++], m = v[q++], pts = new Float32Array(m * 2); let x = 0, z = 0; for (let i = 0; i < m; i++) { x += v[q++]; z += v[q++]; pts[i * 2] = x / 2; pts[i * 2 + 1] = z / 2; } L.push({ w, pts }); } if (!t.data.r) t.roads = L;
+    const draw = (o, w, col) => { const p = o.pts; c.strokeStyle = col; c.lineWidth = Math.max(1.8, w * RK); c.beginPath(); c.moveTo(p[0] * RK, p[1] * RK); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i] * RK, p[i + 1] * RK); c.stroke(); }, RED = '#f00', GRN = '#0f0';
+    if (t.data.r) {
+      const im = document.createElement('canvas'); im.width = im.height = S; const ic = im.getContext('2d'), D = ic.createImageData(S, S), r = t.data.r; let o = 0, on = 0; for (let i = 0; i < r.length; i++) { if (on) for (let k = o; k < o + r[i]; k++) { D.data[k * 4 + 1] = 255; D.data[k * 4 + 3] = 255; } o += r[i]; on ^= 1; } ic.putImageData(D, 0, 0); c.drawImage(im, 0, 0, RN, RN);
+      c.globalCompositeOperation = 'source-atop'; for (const o of L) if (o.w > 3 && o.w < 8) draw(o, o.w + 5, RED); for (const o of L) if (o.w >= 8) draw(o, o.w + 9, GRN); c.globalCompositeOperation = 'source-over';
+    } else { for (const o of L) if (o.w <= 3) draw(o, o.w + 1, GRN); for (const o of L) if (o.w > 3) draw(o, o.w + (o.w >= 8 ? 5.4 : .9), GRN); }
+    for (const o of L) if (o.w > 3) draw(o, o.w, RED); c.globalCompositeOperation = 'destination-over'; c.fillStyle = '#000'; c.fillRect(0, 0, RN, RN);
     img = c.getImageData(0, 0, RN, RN).data; tex = new T.CanvasTexture(cv); tex.flipY = false; tex.generateMipmaps = false; tex.magFilter = tex.minFilter = T.LinearFilter;
   }
   // Generated infill: where a street already has real buildings around it, fill the empty frontage so towns feel lived in.
@@ -189,7 +193,7 @@ function buildNahaTile(t) {
     for (let i = 0; i < real; i++) { const a = clamp(Math.floor(cen[i * 2] / CR), 0, GR - 1), c = clamp(Math.floor(cen[i * 2 + 1] / CR), 0, GR - 1); if (cnt[c * GR + a] < 250) cnt[c * GR + a]++; }
     for (const f of foot) for (let c = Math.max(0, Math.floor(f.c0 / OC)); c <= Math.min(GO - 1, Math.floor(f.c1 / OC)); c++) for (let a = Math.max(0, Math.floor(f.a0 / OC)); a <= Math.min(GO - 1, Math.floor(f.a1 / OC)); a++) occ[c * GO + a] = 1;
     const around = (x, z) => { const gx = Math.floor(x / CR), gz = Math.floor(z / CR); let s = 0; for (let c = gz - 1; c <= gz + 1; c++) for (let a = gx - 1; a <= gx + 1; a++) if (a >= 0 && c >= 0 && a < GR && c < GR) s += cnt[c * GR + a]; return s; };
-    const road = (x, z) => { const u = Math.floor(x * RK), v = Math.floor(z * RK); return u < 0 || v < 0 || u >= RN || v >= RN ? 255 : img[(v * RN + u) * 4]; };
+    const road = (x, z) => { const u = Math.floor(x * RK), v = Math.floor(z * RK); return u < 0 || v < 0 || u >= RN || v >= RN ? 255 : Math.max(img[(v * RN + u) * 4], img[(v * RN + u) * 4 + 1]); };
     for (const rd of t.roads) {
       if (rd.w < 4 || rd.w > 12) continue; const pts = rd.pts; let carry = 6;
       for (let i = 0; i + 1 < pts.length / 2 && made < 320; i++) {
@@ -210,8 +214,9 @@ function buildNahaTile(t) {
   t.ground = gr; t.heights = hs; t.est = est; t.foot = foot;
   const cg = new Array(48 * 48);      // collision grid, 16 m cells
   foot.forEach((f, fi) => { for (let c = clamp(Math.floor(f.c0 / 16), 0, 47); c <= clamp(Math.floor(f.c1 / 16), 0, 47); c++) for (let a = clamp(Math.floor(f.a0 / 16), 0, 47); a <= clamp(Math.floor(f.a1 / 16), 0, 47); a++) (cg[c * 48 + a] || (cg[c * 48 + a] = [])).push(fi); }); t.cg = cg;
-  t.pois = (t.data.p || []).map((q) => ({ t, x: q[0], z: q[1], id: (Math.imul(q[0], 73856093) ^ Math.imul(q[1], 19349663) ^ String(q[2]).length) >>> 0, full: String(q[2]), name: String(q[2]).slice(0, 28), cat: String(q[3] || '').replace(/_/g, ' ').slice(0, 24), kind: foodKind(q[3]),
-    addr: String(q[4] || '').replace(/\s*〒\s*$/, ''), tel: String(q[5] || ''), sp: null }));      // shops, restaurants and other named places
+  t.pois = (t.data.p || []).map((q) => ({ t, x: q[0], z: q[1], id: (Math.imul(q[0], 73856093) ^ Math.imul(q[1], 19349663) ^ String(q[2]).length) >>> 0, full: String(q[2]), name: String(q[2]).slice(0, 28), cat: catWords(q[3]), fine: q[6] || '', web: q[7] || '',
+    addr: String(q[4] || '').replace(/\s*〒\s*$/, ''), tel: String(q[5] || ''), sp: null }));
+  for (let i = 0; i < t.pois.length; i++) { const q = t.pois[i], k = kitchenOf(q.full, String((t.data.p[i] || [])[3] || ''), q.fine); q.kind = k[0]; q.chain = k[1]; if (q.kind && q.kind !== 'arcade') q.cat = SHOP[q.kind].label.split(' ')[0].toLowerCase(); }      // shops, restaurants and other named places
   t.foot = foot; t.cg = cg;
   for (const [O, s] of [[A, sA], [Bq, sB]]) for (let q = 0; q < s.length; q += 2) {      // now that neighbours are known: tell every wall its bays and storeys
     const v0 = s[q], fi = s[q + 1], f = foot[fi], end = q + 2 < s.length ? s[q + 2] : O.p.length / 3; nahaWalls1(t, fi);
@@ -222,7 +227,7 @@ function buildNahaTile(t) {
   const nm = t.set === 'naha' && NAHA.names && NAHA.names[t.key]; t.labels = [];      // names recorded in the city model (schools, stations, post offices...)
   if (nm) for (const k in nm) { const i = +k; if (!(i < gr.length)) continue; const sp = textSprite([String(nm[k]).slice(0, 24)], { w: 512, h: 96, stroke: '#ffb23e' }); sp.userData.w = [x0 + cen[i * 2], gr[i] + hs[i] + 5, z0 + cen[i * 2 + 1]]; sp.visible = false; scene.add(sp); t.labels.push(sp); }
   if (tex) {
-    t.tex = tex; t.mat = new T.ShaderMaterial({ uniforms: Object.assign({}, nearMat.uniforms, { uRoad: { value: tex }, uRoadRect: { value: new T.Vector3(x0 - OX, z0 - OZ, S) }, uPx: { value: 1 / (t.data.r ? S : RN) }, uCover: { value: (t.cover = coverTex(t)) } }), vertexShader: nearMat.vertexShader, fragmentShader: nearMat.fragmentShader, defines: { HAS_ROAD: 1 } });
+    t.tex = tex; t.mat = new T.ShaderMaterial({ uniforms: Object.assign({}, nearMat.uniforms, { uRoad: { value: tex }, uRoadRect: { value: new T.Vector3(x0 - OX, z0 - OZ, S) }, uPx: { value: 1 / RN }, uCover: { value: (t.cover = coverTex(t)) } }), vertexShader: nearMat.vertexShader, fragmentShader: nearMat.fragmentShader, defines: { HAS_ROAD: 1 } });
     for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) { const ch = nearChunks.get((t.tx * 2 + a) + ',' + (t.tz * 2 + c)); if (ch && ch.mesh && (t.set === 'naha' || ch.mesh.material === nearMat)) ch.mesh.material = t.mat; }
   }
   t.clq = 0; t.infra = t.data.u || null; t.data = null; t.state = 3;
@@ -298,7 +303,7 @@ function updateNaha(px, pz, budget) {
     for (const set of NAHA.sets) {
       const id = set.dir + ':' + key; if (!set.idx[key] || NAHA.tiles.has(id)) continue;
       const t = { key, set: set.dir, l2: !!set.idx[key][1], tx, tz, state: 1, m2s: 0 }; NAHA.tiles.set(id, t);
-      Promise.all([nahaFetch(set, key), set.dir === 'naha' && NAHA.sets[1] && NAHA.sets[1].idx[key] ? nahaFetch(NAHA.sets[1], key).catch(() => null) : null]).then(([d, m]) => { if (m) d = Object.assign({}, d, { s: m.ns, q: m.p, g: m.g }); t.data = d; t.state = 2; }).catch(() => { t.state = -1; });
+      Promise.all([nahaFetch(set, key), set.dir === 'naha' && NAHA.sets[1] && NAHA.sets[1].idx[key] ? nahaFetch(NAHA.sets[1], key).catch(() => null) : null]).then(([d, m]) => { if (m) d = Object.assign({}, d, { s: m.ns, q: m.p, g: m.g, rv: m.v }); t.data = d; t.state = 2; }).catch(() => { t.state = -1; });
     }
   }
   for (const [key, t] of NAHA.tiles) {
@@ -348,3 +353,5 @@ function nahaPick(cx, cy) {
   if (a[o + 1] > 0) bits.push(a[o + 1] + ' floors'); if (N_STRUCT[a[o + 2]]) bits.push(N_STRUCT[a[o + 2]]); if (a[o + 3] > 0) bits.push('floor area ' + a[o + 3].toLocaleString('en') + ' m²'); if (a[o + 4] > 0) bits.push('surveyed ' + a[o + 4]);
   return { title: name ? String(name) : kind, text: bits.join(' · ') + '. Source: Project PLATEAU.' };
 }
+
+function catWords(c) { c = String(c || '').replace(/_/g, ' ').replace(/^b2b /, ''); if (c.length > 26) c = c.split(/ (?:and|or) /)[0]; return c; }

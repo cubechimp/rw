@@ -449,7 +449,7 @@ function frame(now) {
   if (started) updatePlayer(dt); else { me.position.set(P.x - OX, P.y, P.z - OZ); }
   if (Math.abs(P.x - OX) > 9000 || Math.abs(P.z - OZ) > 9000) rebase(P.x, P.z);
   planChunks(P.x, P.z); pumpChunks(MOBILE ? 5 : 7); if (instDirty) rebuildInstances();
-  updateNaha(P.x, P.z, 1); updateKit(dt); updateStreet(dt); updateRail(); updateTraffic(dt);
+  updateNaha(P.x, P.z, 1); updateKit(dt); updateStreet(dt); updateBoards(); updateRail(); updateTraffic(dt);
   updateShore(P.x, P.z, false); shoreRectSync();
   updateCamera(dt);
   const under = camera.position.y < waveH(camera.position.x, camera.position.z, tNow) - .05 && P.diving;

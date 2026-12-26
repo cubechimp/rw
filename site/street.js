@@ -58,6 +58,7 @@ function stInst(k, geo, cap, mat) { makeInst('s_' + k, geo, cap, mat); ST.cap[k]
   stInst('stpalm', palmGeo(), 260 * M, tallMat);
   // paint on the road
   const q = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); stInst('paint', merge([part(q, 0xffffff, { glow: .05 })]), 2200 * M, paintMat);
+  stInst('kerb', merge([BX(1, .2, 1, 0xc9c8c2, 0, .02, 0), BX(1, .02, 1, 0xdddcd6, 0, .13, 0)]), 1500 * M, propMat);
 })();
 function sPut(k, x, y, z, rot, sx, sy, sz, tint) {
   const I = INST['s_' + k], n = ST.n[k]; if (n >= I.cap) return; ST.n[k] = n + 1; const a = I.mesh.instanceMatrix.array, o = n * 16, c = Math.cos(rot), s = Math.sin(rot); sx = sx || 1; sy = sy || 1; sz = sz || 1;
@@ -124,21 +125,21 @@ function roadsNear(t, x, z, R, skip) {      // [{r, d, ux, uz, end}] nearest pie
 }
 function onRoad(t, x, z, m) { for (const q of roadsNear(t, x, z, 12, -1)) if (q.r.w >= 3.5 && q.d < q.r.w / 2 + m) return true; return false; }
 function streetPlan(t) {      // once per tile: where everything along its roads belongs. Tile coordinates, heights filled in when you come near
-  const S = NAHA.size, P_ = { poles: [], items: [], paint: [], marks: [], sig: [], trees: [] }, H = (x, z, s) => hash(Math.round(x * 2) + t.tx * 1537, Math.round(z * 2) + t.tz * 1537, s), inT = (x, z) => x >= 0 && z >= 0 && x < S && z < S, add = (k, x, z, rot, tint) => { if (inT(x, z)) P_.items.push({ k, x, z, rot, tint }); };
+  const S = NAHA.size, P_ = { poles: [], items: [], paint: [], marks: [], sig: [], trees: [], kerb: [] }, H = (x, z, s) => hash(Math.round(x * 2) + t.tx * 1537, Math.round(z * 2) + t.tz * 1537, s), inT = (x, z) => x >= 0 && z >= 0 && x < S && z < S, add = (k, x, z, rot, tint) => { if (inT(x, z)) P_.items.push({ k, x, z, rot, tint }); };
   const roads = t.roads || [];
   roads.forEach((r, ri) => {
     const p = r.pts, n = p.length / 2, w = r.w; if (n < 2) return; let L = 0; for (let i = 1; i < n; i++) L += Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]);
     const walk = (start, step, fn) => { let c = start; for (let i = 0; i + 1 < n; i++) { const ax = p[i * 2], az = p[i * 2 + 1], dx = p[i * 2 + 2] - ax, dz = p[i * 2 + 3] - az, l = Math.hypot(dx, dz); if (l < .1) continue; const ux = dx / l, uz = dz / l; let s = c; for (; s < l; s += step) fn(ax + ux * s, az + uz * s, ux, uz); c = s - l; } };
     if (w >= 5 && w <= 12 && L > 24) {      // utility poles down one side, wires from each to the next
       const side = H(p[0], p[1], 201) < .5 ? 1 : -1; let prev = -1, k = 0;
-      walk(6 + H(p[0], p[1], 202) * 10, 32, (x, z, ux, uz) => { const o = w / 2 + .55, X = x - uz * o * side, Z = z + ux * o * side; k++; if (!inT(X, Z) || roadsNear(t, X, Z, 14, ri).some((q) => q.r.w >= 3.5 && q.d < q.r.w / 2 + .35)) return; const e = { x: X, z: Z, rot: Math.atan2(ux * side, uz * side), tr: k % 3 === 1, y: null, prev }; prev = P_.poles.length; P_.poles.push(e); });
+      walk(6 + H(p[0], p[1], 202) * 10, 32, (x, z, ux, uz) => { const o = w / 2 + (w >= 8 ? .9 : .5), X = x - uz * o * side, Z = z + ux * o * side; k++; if (!inT(X, Z) || roadsNear(t, X, Z, 14, ri).some((q) => q.r.w >= 3.5 && q.d < q.r.w / 2 + .35)) return; const e = { x: X, z: Z, rot: Math.atan2(ux * side, uz * side), tr: k % 3 === 1, y: null, prev }; prev = P_.poles.length; P_.poles.push(e); });
     }
     if (w >= 8 && L > 14) {      // lane markings
       const yel = w >= 10 && H(p[0], p[1], 203) < .5; walk(3, w >= 14 ? 6 : 9, (x, z, ux, uz) => { if (inT(x, z) && !roadsNear(t, x, z, 9, ri).some((q) => q.r.w >= 6 && q.d < q.r.w / 2 + 1.5 && Math.abs(q.ux * uz - q.uz * ux) > .4)) P_.paint.push([x, z, ux, uz, yel ? 6 : 4.5, .16, yel ? 1 : 0]); });
-      walk(3, 6, (x, z, ux, uz) => { for (const s of [-1, 1]) { const X = x - uz * (w / 2 - .45) * s, Z = z + ux * (w / 2 - .45) * s; if (inT(X, Z) && !roadsNear(t, X, Z, 8, ri).some((q) => q.r.w >= 4 && q.d < q.r.w / 2 + .6)) P_.paint.push([X, Z, ux, uz, 6, .13, 0]); } });
+      walk(3, 6, (x, z, ux, uz) => { for (const s of [-1, 1]) { const X = x - uz * (w / 2 - .45) * s, Z = z + ux * (w / 2 - .45) * s; if (!inT(X, Z)) continue; const nr = roadsNear(t, X, Z, 13, ri); if (!nr.some((q) => q.r.w >= 4 && q.d < q.r.w / 2 + .6)) P_.paint.push([X, Z, ux, uz, 6, .13, 0]); if (!nr.some((q) => q.r.w >= 4 && q.d < q.r.w / 2 + 3.4)) P_.kerb.push([x - uz * (w / 2 + .1) * s, z + ux * (w / 2 + .1) * s, ux, uz]); } });
     }
-    if (w >= 10) walk(5, 4.05, (x, z, ux, uz) => { if (H(Math.floor(x / 26), Math.floor(z / 26), 204) > .42) return; const o = w / 2 + .32; for (const s of [-1, 1]) { const X = x - uz * o * s, Z = z + ux * o * s; if (!roadsNear(t, X, Z, 9, ri).some((q) => q.r.w >= 3.5 && q.d < q.r.w / 2 + 2.6)) add('rail', X, Z, Math.atan2(uz * -s, ux * s) + (s > 0 ? Math.PI : 0) + Math.PI / 2 * 0); } });
-    if (w >= 12) walk(9, 15, (x, z, ux, uz) => { for (const s of [-1, 1]) { const o = w / 2 + 2, X = x - uz * o * s, Z = z + ux * o * s; if (inT(X, Z) && !onRoad(t, X, Z, 1)) P_.trees.push({ x: X, z: Z, k: H(p[0], p[1], 205) < .55 ? 'stpalm' : 'ctree', s: .8 + H(X, Z, 206) * .35, y: null }); } });
+    if (w >= 10) walk(5, 4.05, (x, z, ux, uz) => { if (H(Math.floor(x / 34), Math.floor(z / 34), 204) > .3) return; const o = w / 2 + .5; for (const s of [-1, 1]) { const X = x - uz * o * s, Z = z + ux * o * s; if (!roadsNear(t, X, Z, 9, ri).some((q) => q.r.w >= 3.5 && q.d < q.r.w / 2 + 3.6)) add('rail', X, Z, Math.atan2(uz * -s, ux * s) + (s > 0 ? Math.PI : 0) + Math.PI / 2 * 0); } });
+    if (w >= 12) walk(9, 15, (x, z, ux, uz) => { for (const s of [-1, 1]) { const o = w / 2 + 1.6, X = x - uz * o * s, Z = z + ux * o * s; if (inT(X, Z) && !onRoad(t, X, Z, 1)) P_.trees.push({ x: X, z: Z, k: H(p[0], p[1], 205) < .55 ? 'stpalm' : 'ctree', s: .8 + H(X, Z, 206) * .35, y: null }); } });
     if (w >= 4 && w <= 8) for (const e of [0, 1]) {      // the end of a lane
       const i = e ? n - 1 : 0, j = e ? n - 2 : 1, x = p[i * 2], z = p[i * 2 + 1]; if (!inT(x, z)) continue; const l = Math.hypot(x - p[j * 2], z - p[j * 2 + 1]) || 1, vx = (x - p[j * 2]) / l, vz = (z - p[j * 2 + 1]) / l; if (l < 5 && L < 16) continue;
       const near = roadsNear(t, x, z, 2.5, ri), thru = near.find((q) => Math.abs(q.ux * vz - q.uz * vx) > .6 && !((q.u < .02 && q.first) || (q.u > .98 && q.last)) && q.r.w >= 4); if (!thru) continue;
@@ -155,12 +156,17 @@ function streetPlan(t) {      // once per tile: where everything along its roads
     if (c === 2 && q && q.d < 6) { const m = Math.max(3, Math.round(q.r.w / .9)); for (let k = 0; k < m; k++) { const o = (k + .5) * q.r.w / m - q.r.w / 2; P_.paint.push([x - q.uz * o, z + q.ux * o, q.ux, q.uz, q.r.w >= 8 ? 3.6 : 2.6, .45, 0]); } }
     else if (c === 1) {
       const done = []; for (const e of nr) { if (e.d > 9 || e.r.w < 5) continue; for (const s of [-1, 1]) { const dx = e.ux * s, dz = e.uz * s; if (done.length > 3 || done.some((d) => d[0] * dx + d[1] * dz > .5)) continue; done.push([dx, dz]); const o = Math.max(5, e.r.w * .5 + 2), X = x - dx * o + -dz * (e.r.w / 2 + .8), Z = z - dz * o + dx * (e.r.w / 2 + .8); P_.sig.push({ x: X, z: Z, dx, dz, ew: Math.abs(dx) > Math.abs(dz) ? 1 : 0, ph: H(x, z, 212) * 30, y: null }); } }
-    } else if (c === 3) { const e = edge(.9); add('bus', e[0], e[1], e[2]); if (H(x, z, 213) < .6) add('bench', e[0] + Math.cos(e[2]) * 1.7, e[1] - Math.sin(e[2]) * 1.7, e[2]); }
-    else if (c === 4) { const e = edge(.6); P_.items.push({ k: 'lamp', x: e[0], z: e[1], rot: e[2], tall: 1 }); } else if (c === 5) add('vend', x, z, rot, CAR_COL[Math.floor(H(x, z, 214) * 6)]); else if (c === 6) add('post', x, z, rot); else if (c === 7) add('bench', x, z, rot); else if (c === 10) { for (let k = 0; k < 4; k++) add('bike', x + Math.cos(rot) * k * .55, z - Math.sin(rot) * k * .55, rot, CAR_COL[(k * 3) % 8]); }
+    } else if (c === 3) { const e = edge(1.1); add('bus', e[0], e[1], e[2]); if (H(x, z, 213) < .6) add('bench', e[0] + Math.cos(e[2]) * 1.8 - Math.sin(e[2]) * .7, e[1] - Math.sin(e[2]) * 1.8 - Math.cos(e[2]) * .7, e[2]); }
+    else if (c === 4) { const e = edge(.75); P_.items.push({ k: 'lamp', x: e[0], z: e[1], rot: e[2], tall: 1 }); } else if (c === 5) add('vend', x, z, rot, CAR_COL[Math.floor(H(x, z, 214) * 6)]); else if (c === 6) add('post', x, z, rot); else if (c === 7) add('bench', x, z, rot); else if (c === 10) { for (let k = 0; k < 4; k++) add('bike', x + Math.cos(rot) * k * .55, z - Math.sin(rot) * k * .55, rot, CAR_COL[(k * 3) % 8]); }
   }
   if (t.trees) { const N = 96, b = t.trees, at = (i, j) => (i < 0 || j < 0 || i > 95 || j > 95 ? 0 : b[(j * N + i) >> 2] >> ((j * N + i) & 3) * 2 & 3); let k = 0;
     for (let j = 0; j < N && k < 2600; j++) for (let i = 0; i < N; i++) { if (at(i, j) !== 2) continue; const full = at(i - 1, j) === 2 && at(i + 1, j) === 2 && at(i, j - 1) === 2 && at(i, j + 1) === 2, r = H(i * 4, j * 4, 215); if (full && r > .62) continue; const x = (i + .15 + H(i, j, 216) * .7) * 8, z = (j + .15 + H(i, j, 217) * .7) * 8; if (onRoad(t, x, z, 1.4) || nahaBlocked(t.tx * S + x, t.tz * S + z, -50)) continue; k++; P_.trees.push({ x, z, k: r < .035 ? 'banyan' : r > .55 && !full ? 'stpalm' : 'ctree', s: (full ? 1.05 : .72) + H(i, j, 218) * .5, y: null, c: H(i, j, 219) }); } }
-  return P_;
+  // nothing stands inside anything else, and railings leave the crossings, stops and signals open
+  const G = new Map(), key = (x, z) => Math.round(x / 2) + ',' + Math.round(z / 2), taken = (x, z, r) => { for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const q of G.get(key(x + a * 2, z + b * 2)) || []) if (Math.hypot(q[0] - x, q[1] - z) < r) return true; return false; }, take = (x, z) => { const k = key(x, z); if (!G.has(k)) G.set(k, []); G.get(k).push([x, z]); };
+  const open = []; for (const s of P_.sig) { take(s.x, s.z); open.push([s.x, s.z, 5]); } for (const e of P_.paint) if (e[5] === .45) open.push([e[0], e[1], 5.5]);
+  const rank = { bus: 0, lamp: 1, stop: 2, ishi: 2, post: 3, vend: 3, mirror: 4, bench: 5 }, rails = P_.items.filter((e) => e.k === 'rail'), rest = P_.items.filter((e) => e.k !== 'rail').sort((a, b) => (rank[a.k] || 6) - (rank[b.k] || 6)).filter((e) => { if (e.k !== 'bike' && taken(e.x, e.z, 1.15)) return false; take(e.x, e.z); if (e.k === 'bus') open.push([e.x, e.z, 6]); return true; });
+  P_.poles.forEach((e) => { if (taken(e.x, e.z, 1.1)) e.y = -99; else take(e.x, e.z); }); P_.trees = P_.trees.filter((e) => !taken(e.x, e.z, 1.6)); const near = (x, z) => open.some((o) => Math.abs(o[0] - x) < o[2] && Math.hypot(o[0] - x, o[1] - z) < o[2]);
+  P_.items = rest.concat(rails.filter((e) => !near(e.x, e.z))); P_.kerb = P_.kerb.filter((e) => !open.some((o) => o[2] === 5.5 && Math.hypot(o[0] - e[0], o[1] - e[1]) < 4)); return P_;
 }
 const LEAF = [[.24, .55, .30], [.33, .64, .32], [.20, .48, .34], [.42, .68, .30], [.28, .58, .24]];
 
@@ -199,6 +205,7 @@ function updateStreet(dt) {
     if (high) continue;
     for (const e of Q.items) if (near(e, e.tall ? RNG.tall : RNG.prop)) { const y = gy(e); if (y < -50) continue; if (e.bad === undefined) e.bad = e.k !== 'ishi' && nahaBlocked(x0 + e.x, z0 + e.z, y + 1); if (e.bad) continue; if (e.k === 'ishi') signPut('sign', x0 + e.x, y + .42, z0 + e.z, e.rot, .42, .95, .16, 0); else sPut(e.k, x0 + e.x, y, z0 + e.z, e.rot, 1, 1, 1, e.tint); }
     for (const e of Q.paint) if (ST.n.paint < ST.cap.paint) { const a = x0 + e[0] - P.x, b = z0 + e[1] - P.z; if (a * a + b * b > RNG.prop * RNG.prop) continue; const n = ST.n.paint++; layFlat(INST.s_paint, n, x0 + e[0], z0 + e[1], e[2], e[3], e[4], e[5]); INST.s_paint.mesh.instanceColor.array.set(e[6] ? [1, .8, .25] : [.95, .95, .93], n * 3); }
+    for (const e of Q.kerb) if (ST.n.kerb < ST.cap.kerb) { const a = x0 + e[0] - P.x, b = z0 + e[1] - P.z; if (a * a + b * b < RNG.prop * RNG.prop * .5) layFlat(INST.s_kerb, ST.n.kerb++, x0 + e[0], z0 + e[1], e[2], e[3], 6.02, .2, .01); }
     for (const e of Q.marks) if (near(e, 70) && ST.n.mark < ST.cap.mark) { const n = ST.n.mark++; layFlat(INST.s_mark, n, x0 + e.x, z0 + e.z, e.ux, e.uz, e.l, e.w, .05); INST.s_mark.slot.array[n] = 1; }
     for (const e of Q.sig) if (near(e, RNG.tall)) { const y = gy(e); if (y < -50) continue; sPut('sig', x0 + e.x, y, z0 + e.z, Math.atan2(e.dx, e.dz)); if (near(e, RNG.prop)) sig.push({ x: x0 + e.x, y, z: z0 + e.z, e }); }
   }
