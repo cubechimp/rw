@@ -12,6 +12,8 @@ import shapely
 from shapely.geometry import shape
 from shapely.prepared import prep
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import enrich as E
 OUT = sys.argv[1]; WORK = sys.argv[2] if len(sys.argv) > 2 else 'work'
 os.makedirs(OUT, exist_ok=True); os.makedirs(WORK, exist_ok=True)
 R, LON0, LAT0, TILE = 6364600.0, 127.75, 26.25, 768          # must match the game's projection
@@ -86,6 +88,7 @@ except Exception as e:
     print('WARNING: could not load the Naha outline, Naha buildings will be duplicated:', e)
 
 tiles = collections.defaultdict(lambda: {'b': [], 'n': 0, 'p': [], 'v': []})
+classes = collections.defaultdict(list); naha_classes = []; rails = []; stations = []; infra_seen = collections.Counter()
 rep = collections.Counter(); per = collections.defaultdict(collections.Counter)
 
 for region, box in BOXES.items():
@@ -93,6 +96,7 @@ for region, box in BOXES.items():
     try:
         df = fetch('building', region, box); print(region, 'buildings', len(df), flush=True)
         for _, row in df.iterrows():
+            bc = E.CLASS.get(get(row, 'class') or '', 0) or E.CLASS.get(get(row, 'subtype') or '', 0)
             h = get(row, 'height'); fl = get(row, 'num_floors')
             for pg in polys(row.geometry):
                 try:
@@ -101,14 +105,18 @@ for region, box in BOXES.items():
                 except Exception:
                     continue
                 c = np.asarray(q.exterior.coords)[:-1]; cx, cz = c[:, 0].mean(), c[:, 1].mean()
-                if naha is not None and naha.contains(shapely.Point(cx, cz)): rep['skipped_in_naha'] += 1; continue
+                if naha is not None and naha.contains(shapely.Point(cx, cz)):
+                    rep['skipped_in_naha'] += 1
+                    if bc: naha_classes.append((cx, cz, bc))
+                    continue
                 if h and h > 1.5: hh, flag = float(h), 0; rep['height_recorded'] += 1
                 elif fl and fl > 0: hh, flag = float(fl) * 3.2, 0; rep['height_from_floors'] += 1
                 else: hh, flag = (3.5 if q.area < 60 else 6.5 if q.area < 250 else 9.0), 4; rep['height_estimated'] += 1
                 key = (int(math.floor(cx / TILE)), int(math.floor(cz / TILE))); T = tiles[key]
                 pts = np.round((c - [key[0] * TILE, key[1] * TILE]) * 5).astype(int); d = np.vstack([pts[:1], np.diff(pts, axis=0)])
                 if np.abs(d).max() > 32000: continue
-                T['b'] += [len(pts), int(round(min(hh, 300) * 10)), flag] + d.flatten().tolist(); T['n'] += 1
+                T['b'] += [len(pts), int(round(min(hh, 300) * 10)), flag] + d.flatten().tolist(); T['n'] += 1; classes[key].append(bc)
+                if bc: rep['buildings_with_class'] += 1
                 rep['buildings'] += 1; per[region]['buildings'] += 1
         del df
     except Exception as e:
@@ -117,6 +125,9 @@ for region, box in BOXES.items():
     try:
         df = fetch('segment', region, box); print(region, 'segments', len(df), flush=True)
         for _, row in df.iterrows():
+            if get(row, 'subtype') == 'rail':
+                if get(row, 'class') == 'monorail': rails += [proj(ln) for ln in lines(row.geometry)]
+                continue
             if get(row, 'subtype') not in (None, 'road'): continue
             w = ROAD_W.get(get(row, 'class') or '', 5)
             for ln in lines(row.geometry):
@@ -157,11 +168,39 @@ for region, box in BOXES.items():
     except Exception as e:
         print('ERROR places', region, repr(e)); rep['errors'] += 1
 
+    # ---- what stands in the street: signals, crossings, bus stops, lamps, machines ----
+    try:
+        df = fetch('infrastructure', region, box); print(region, 'infrastructure', len(df), flush=True)
+        for _, row in df.iterrows():
+            c = get(row, 'class') or ''; infra_seen[c] += 1; g = row.geometry
+            if g is None or g.is_empty: continue
+            if g.geom_type != 'Point': g = g.representative_point() if g.geom_type != 'LineString' else g.interpolate(.5, normalized=True)
+            x, z = tm([g.x], [g.y]); x, z = float(x[0]), float(z[0])
+            if 'station' in c or c in ('halt', 'stop_position', 'platform'): stations.append([round(x), round(z), c, str(primary(get(row, 'names')) or '')[:30]])
+            k = E.INFRA.get(c)
+            if not k: continue
+            key = (int(math.floor(x / TILE)), int(math.floor(z / TILE))); tiles[key].setdefault('u', []).extend([k, int(round((x - key[0] * TILE) * 5)), int(round((z - key[1] * TILE) * 5))]); rep['street_objects'] += 1
+        del df
+    except Exception as e:
+        print('ERROR infrastructure', region, repr(e)); rep['errors'] += 1
+
+print('infrastructure classes', infra_seen.most_common(80), flush=True)
+try:
+    E.enrich(tiles, 'site/naha', WORK, rep, classes, naha_classes)
+except Exception as e:
+    print('ERROR enrich', repr(e)); rep['errors'] += 1
+try:
+    ml = shapely.line_merge(shapely.union_all([shapely.set_precision(r, .05) for r in rails])) if rails else None; L = [np.round(np.asarray(q.simplify(.4).coords), 1).flatten().tolist() for q in lines(ml)]
+    st = [q for q in stations if ml is not None and shapely.distance(ml, shapely.Point(q[0], q[1])) < 60]
+    json.dump({'lines': L, 'stations': st}, open(f'{OUT}/rail.json', 'w'), separators=(',', ':'), ensure_ascii=False); rep['rail_lines'] = len(L); rep['rail_stations'] = len(st)
+except Exception as e:
+    print('ERROR rail', repr(e)); rep['errors'] += 1
+
 GROUP = 12                      # tiles are shipped in bundles of 12 x 12 (about 9 km) to keep the file count low
 bundles = collections.defaultdict(dict); index = {}
 for k, T in tiles.items():
-    if not T['n'] and not T['p'] and not T['v']: continue
-    bundles[(k[0] // GROUP, k[1] // GROUP)]['%d_%d' % k] = {'b': T['b'], 'v': T['v'], 'p': T['p']}; index['%d_%d' % k] = [T['n'], 0]
+    if not T['n'] and not T['p'] and not T['v'] and not T.get('ns'): continue
+    bundles[(k[0] // GROUP, k[1] // GROUP)]['%d_%d' % k] = {q: T[q] for q in ('b', 'v', 'p', 'u', 's', 'ns', 'g') if q in ('b', 'v', 'p') or T.get(q)}; index['%d_%d' % k] = [T['n'], 0]
 size = 0
 for bk, B in bundles.items():
     s = json.dumps(B, separators=(',', ':'), ensure_ascii=False)

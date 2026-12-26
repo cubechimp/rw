@@ -24,7 +24,12 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install map tools
-        run: pip install overturemaps geopandas pyarrow shapely numpy
+        run: pip install overturemaps geopandas pyarrow shapely numpy pillow
+      - name: Keep the aerial photo tiles between builds
+        uses: actions/cache@v4
+        with:
+          path: work/photo
+          key: photo-z17-v1
       - name: Build prefecture buildings, roads and places (Overture Maps)
         id: pref
         continue-on-error: true
