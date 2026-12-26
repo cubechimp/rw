@@ -1,3 +1,4 @@
+import re
 #!/usr/bin/env python3
 """Whole-prefecture buildings, roads and named places from Overture Maps -> game tiles.
 
@@ -88,7 +89,8 @@ except Exception as e:
     print('WARNING: could not load the Naha outline, Naha buildings will be duplicated:', e)
 
 tiles = collections.defaultdict(lambda: {'b': [], 'n': 0, 'p': [], 'v': []})
-classes = collections.defaultdict(list); naha_classes = []; rails = []; stations = []; infra_seen = collections.Counter()
+classes = collections.defaultdict(list); naha_classes = []; rails = []; stations = []; infra_seen = collections.Counter(); fine_seen = collections.Counter()
+EATS = re.compile(r'restaurant|eatery|food|cafe|coffee|(^|_)bar($|_)|izakaya|dessert|baker|ice_cream|juice|brewery|pub($|_)|lounge|diner')
 rep = collections.Counter(); per = collections.defaultdict(collections.Counter)
 
 for region, box in BOXES.items():
@@ -162,7 +164,16 @@ for region, box in BOXES.items():
             addr, phone = address(get(row, 'addresses')), first(get(row, 'phones'))
             if addr: rep['places_with_address'] += 1
             if phone: rep['places_with_phone'] += 1
-            tiles[key]['p'].append([int(round(x[0])), int(round(z[0])), str(name)[:40], str(cat)[:32], addr, phone])
+            rec = [int(round(x[0])), int(round(z[0])), str(name)[:40], str(cat)[:32], addr, phone]
+            if EATS.search(str(cat)):      # finer kind of kitchen, and the business's own website, for places that serve food
+                tax = get(row, 'taxonomy'); fine = ''
+                try: fine = str(tax.get('primary') or '') if tax is not None else ''
+                except Exception: pass
+                web = first(get(row, 'websites')) or ''; web = re.sub(r'[?#].*$', '', str(web)).rstrip('/')
+                if not re.match(r'^https?://[^\s"<>]{4,90}$', web): web = ''
+                fine_seen[fine] += 1; rep['food_places_with_website'] += bool(web)
+                if fine != cat or web: rec += [fine[:32] if fine != cat else '', web]
+            tiles[key]['p'].append(rec)
             rep['places'] += 1; per[region]['places'] += 1
         del df
     except Exception as e:
@@ -184,6 +195,7 @@ for region, box in BOXES.items():
     except Exception as e:
         print('ERROR infrastructure', region, repr(e)); rep['errors'] += 1
 
+print('kinds of kitchen', fine_seen.most_common(120), flush=True)
 print('infrastructure classes', infra_seen.most_common(80), flush=True)
 try:
     E.enrich(tiles, 'site/naha', WORK, rep, classes, naha_classes)
