@@ -1,0 +1,5 @@
+squares 1112
+gsi tiles 1409
+got 917
+dem squares 998 highest 522.3 bytes 8816099
+bridges 2036
