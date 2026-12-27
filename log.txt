@@ -1,0 +1,107 @@
+plateau datasets 7744 okinawa 17 ['id', 'name', 'pref', 'pref_code', 'city', 'city_code', 'ward', 'ward_code', 'type', 'type_en', 'url', 'file_size', 'composite_url', 'layers', 'year', 'registration_year', 'spec', 'format', 'format_version', 'lod', 'texture', 'crs', 'attribute_set']
+   2020 2024 那覇市 None 建築物モデル bldg 1 True 3D Tiles https://assets.cms.plateau.reearth.io/assets/47/475c4c-bc8a-46aa-a443-332d4be8d1bb/47201_naha-shi_city_2020_citygml_7_op_bldg_3dtiles_lod1/tileset.json
+   2020 2024 那覇市 None 建築物モデル bldg 2 True 3D Tiles https://assets.cms.plateau.reearth.io/assets/4c/53c8dd-e920-48f6-a493-f52155496a57/47201_naha-shi_city_2020_citygml_7_op_bldg_3dtiles_lod2/tileset.json
+   2020 2024 那覇市 None 建築物モデル bldg 2 False 3D Tiles https://assets.cms.plateau.reearth.io/assets/c7/efa2db-6f03-4eea-bb3c-d42b3a2c7af3/47201_naha-shi_city_2020_citygml_7_op_bldg_3dtiles_lod2_no_texture/tileset.json
+   2020 2024 那覇市 None 洪水浸水想定区域モデル fld None False 3D Tiles https://assets.cms.plateau.reearth.io/assets/27/d1e1cf-e77d-4563-84ff-1e4637cf9a1f/47201_naha-shi_city_2020_citygml_7_op_fld_pref_asatogawa_asatogawa-makabigawa-etc_3dtiles_l2_no_texture/tileset.json
+   2020 2024 那覇市 None 洪水浸水想定区域モデル fld None False 3D Tiles https://assets.cms.plateau.reearth.io/assets/cd/c423d7-e9c8-448e-857d-364d61700853/47201_naha-shi_city_2020_citygml_7_op_fld_pref_kokubagawa_kokubagawa_3dtiles_l2_no_texture/tileset.json
+   2020 2024 那覇市 None 高潮浸水想定区域モデル htd None False 3D Tiles https://assets.cms.plateau.reearth.io/assets/a9/97fc6b-23e5-4240-8e7b-dcab78cecf65/47201_naha-shi_city_2020_citygml_7_op_htd_47_1_3dtiles_no_texture/tileset.json
+   2020 2024 那覇市 None 土砂災害警戒区域モデル lsld None None MVT https://assets.cms.plateau.reearth.io/assets/80/d5b078-973f-481a-ad1e-601e3fd8fcc0/47201_naha-shi_city_2020_citygml_7_op_lsld_mvt/{z}/{x}/{y}.mvt
+   2020 2024 那覇市 None 津波浸水想定区域モデル tnm None False 3D Tiles https://assets.cms.plateau.reearth.io/assets/5d/be6a06-614c-4583-a04a-214f4df2fa01/47201_naha-shi_city_2020_citygml_7_op_tnm_47_1_3dtiles_no_texture/tileset.json
+   2020 2024 那覇市 None 交通（道路）モデル tran 1 None MVT https://assets.cms.plateau.reearth.io/assets/f7/3c17da-d6a2-40ae-855a-ba75791610f4/47201_naha-shi_city_2020_citygml_7_op_tran_mvt_lod1/{z}/{x}/{y}.mvt
+   2020 2024 那覇市 None 都市計画決定情報モデル urf None None MVT https://assets.cms.plateau.reearth.io/assets/3d/c287db-5793-40bf-9b56-f1a1485d8783/47201_naha-shi_city_2020_citygml_7_op_urf_AreaClassification_mvt/{z}/{x}/{y}.mvt
+   2020 2024 那覇市 None 都市計画決定情報モデル urf None None MVT https://assets.cms.plateau.reearth.io/assets/0b/29fdb4-04c5-4f4e-b4d5-f5b41f9a254d/47201_naha-shi_city_2020_citygml_7_op_urf_FirePreventionDistrict_mvt/{z}/{x}/{y}.mvt
+   2020 2024 那覇市 None 都市計画決定情報モデル urf None None MVT https://assets.cms.plateau.reearth.io/assets/bb/1548d4-1745-4793-ab33-196df40b4c98/47201_naha-shi_city_2020_citygml_7_op_urf_HighLevelUseDistrict_mvt/{z}/{x}/{y}.mvt
+   2020 2024 那覇市 None 都市計画決定情報モデル urf None None MVT https://assets.cms.plateau.reearth.io/assets/c3/574673-801f-4dc7-a035-f5a6f0e5e3d3/47201_naha-shi_city_2020_citygml_7_op_urf_PortZone_mvt/{z}/{x}/{y}.mvt
+   2020 2024 那覇市 None 都市計画決定情報モデル urf None None MVT https://assets.cms.plateau.reearth.io/assets/15/f4ad18-94e7-451b-b339-59990cb4099e/47201_naha-shi_city_2020_citygml_7_op_urf_ScenicDistrict_mvt/{z}/{x}/{y}.mvt
+   2020 2024 那覇市 None 都市計画決定情報モデル urf None None MVT https://assets.cms.plateau.reearth.io/assets/8d/da7db7-6cc4-4f83-94cc-02f93f2c11fc/47201_naha-shi_city_2020_citygml_7_op_urf_SpecialUseDistrict_mvt/{z}/{x}/{y}.mvt
+   2020 2024 那覇市 None 都市計画決定情報モデル urf None None MVT https://assets.cms.plateau.reearth.io/assets/3d/e7fd19-67e2-45b7-b50b-0d00cc983c3e/47201_naha-shi_city_2020_citygml_7_op_urf_UrbanPlanningArea_mvt/{z}/{x}/{y}.mvt
+   2020 2024 那覇市 None 都市計画決定情報モデル urf None None MVT https://assets.cms.plateau.reearth.io/assets/08/df9a28-61e2-4fe6-9ed3-dae7ec8882c1/47201_naha-shi_city_2020_citygml_7_op_urf_UseDistrict_mvt/{z}/{x}/{y}.mvt
+ckan 3D都市モデル 沖縄 0
+ckan plateau 沖縄県 0
+ckan plateau-47 3665
+   shizuoka-2025-pointcloud VIRTUAL SHIZUOKA 静岡県 北西部 点群データ 
+   shizuoka-2022-pointcloud VIRTUAL SHIZUOKA 静岡県 北部（南アルプス） 点群データ 
+   virtual-shizuoka-mw VIRTUAL SHIZUOKA 静岡県 中・西部 点群データ 
+   shizuoka-2021-pointcloud VIRTUAL SHIZUOKA 静岡県 富士山および静岡東部 点群データ 
+   shizuoka-2020-pointcloud VIRTUAL SHIZUOKA 静岡県 伊豆西部 点群データ 
+   shizuoka-2019-pointcloud VIRTUAL SHIZUOKA 静岡県 富士山南東部・伊豆東部 点群データ 
+   9ebiyamura 査定図  茅部郡森村大字蛯谷村境界査定図（大正9年査定）森町 
+   10washinoki 査定図  茅部郡森村大字鷲ノ木境界査定図（大正10年査定）森町 
+   2-4oonakayama 査定図  亀田郡七飯村大字大中山村境界査定図（昭和2年4月査定）七飯町 
+   10-4-0704 査定図  茅部郡森村大字宿野辺村境界査定図（大正10年4月査定）森町 
+   10-4ojironai 査定図  茅部郡森村大字尾白内村境界査定図（大正10年4月査定）森町 
+   2-3 査定図  亀田郡大野村大字一本木村境界査定図（昭和2年3月査定）北斗市 
+   7-5-0705 土地連絡図　茅部郡森村大字森村土地連絡原図（大正7年5月調査）森町 
+   2-8ishikawa 査定図  亀田郡亀田村大字石川村境界査定図（昭和2年8月査定）函館市 
+   2-9-0419 査定図  亀田郡亀田村大字桔梗村境界査定図（昭和2年9月査定）函館市 
+   2-10kamiyamamura2 査定図  亀田郡亀田村大字神山村境界査定図（昭和2年10月査定）函館市 
+   2-12akaigawa 査定図  亀田郡亀田村大字赤川村境界査定図（昭和2年12月査定）函館市 
+   2-10kaji 査定図  亀田郡亀田村大字鍛冶村境界査定図（昭和2年10月査定）函館市 
+   2-4tsuruno 査定図  亀田郡七飯村大字鶴野村境界査定図（昭和2年4月査定）七飯町 
+   2-2-2-3nanae3 査定図  亀田郡七飯村大字七飯村境界査定図〈2-2〉（昭和2年3月査定）七飯町 
+   2-3nanae2 査定図  亀田郡七飯村大字七飯村境界査定図〈2-1〉（昭和2年3月査定）七飯町 
+   2-3ichinowatari 査定図  亀田郡大野村大字市渡村境界査定図（昭和2年3月査定）北斗市 
+   2-3fumitsuki 査定図  亀田郡大野村大字文月村境界査定図（昭和2年3月査定）北斗市 
+   2-3chiyoda 査定図  亀田郡大野村大字千代田村境界査定図（昭和2年3月査定）北斗市 
+   2-3hongou 査定図  亀田郡大野村大字本郷村境界査定図（昭和2年3月査定）北斗市 
+   2-9ono2 査定図  亀田郡大野村大字大野村境界査定図（昭和2年9月査定）北斗市 
+   11-3kakarima 査定図  茅部郡砂原村大字掛澗村境界査定図（大正11年3月査定）森町 
+   11-3sunahara2 査定図  茅部郡砂原村大字砂原村境界査定図（大正11年3月査定）森町 
+   11-4yamakoshinai 査定図  山越郡八雲町大字山越内村境界査定図（大正11年4月査定）八雲町 
+   3-2kameda2 査定図  函館市大字亀田村境界査定図（昭和3年2月査定）函館市 
+   2-11kameda2 査定図  亀田郡亀田村大字亀田村境界査定図（昭和2年11月査定）函館市 
+   plateau 3D都市モデル（Project PLATEAU）ポータルサイト [('mlit_plateau_3d_2024.json', 'JSON', '82c0d081f/resource/9fa03dce-2241-4913-807a-72d359c804e5/download/mlit_plateau_3d_2024.json'), ('mlit_plateau_3d_2023.json', 'JSON', '82c0d081f/resource/e4c459e2-446b-4a29-b0d5-dd65cbdcf782/download/mlit_plateau_3d_2023.json'), ('mlit_plateau_3d_2022.json', 'JSON', '82c0d081f/resource/e6b9e7fb-a0ad-4ae0-a997-7ce1bebf59a7/download/mlit_plateau_3d_2022.json'), ('mlit_plateau_3d_2021.json', 'JSON', '82c0d081f/resource/8c8bbe8a-d1ec-4b9a-8773-6da897e4797e/download/mlit_plateau_3d_2021.json'), ('mlit_plateau_3d_2020.json', 'JSON', '82c0d081f/resource/ad62ad7e-a113-47a6-ab8e-7c073ad80e99/download/mlit_plateau_3d_2020.json'), ('mlit_plateau_3d_2025.json', 'JSON', '82c0d081f/resource/d0718cfb-9f6b-43f8-92f6-112476c99442/download/mlit_plateau_3d_2025.json')]
+   11-3otoshibe2 査定図  茅部郡落部村境界査定図（大正11年3月査定）八雲町 
+   11-3-shikabe 査定図  茅部郡鹿部村境界査定図（大正11年3月査定）鹿部町 
+   11-4yakumomura 査定図  山越郡八雲町大字八雲村境界査定図（大正11年4月査定）八雲町 
+   3-7nezaki 査定図  亀田郡銭亀沢村大字根崎村境界査定図（昭和3年7月査定）函館市 
+   2-10kamiyunokawa2 査定図  亀田郡湯ノ川村大字上湯ノ川村境界査定図（昭和2年10月査定）函館市 
+   2-10kamiyunokawa 査定図  亀田郡湯ノ川村大字上湯ノ川村境界査定図（昭和2年10月査定）函館市 
+   2-9shimoyunokawa2 査定図  亀田郡湯ノ川村大字下湯ノ川村境界査定図〈2-2〉（昭和2年9月査定）函館市 
+   shimoyunokawa 査定図  亀田郡湯ノ川村大字下湯ノ川村境界査定図〈2-1〉（査定日不明）函館市 
+   10kamioyobe 査定図  松前郡上及部村境界査定図（大正10年査定）松前町 
+   mogusa 査定図  渡島国松前郡茂草村境界査定図（査定日不明）松前町 
+   9nebuta 査定図  松前郡根部田村境界査定図（大正9年査定）松前町 
+   9satsumae 査定図  松前郡札前村境界査定図（大正9年査定）松前町 
+   10-7eramachi 査定図  松前郡大島村江良町村境界査定図（大正10年7月査定）松前町 
+   plateau-usecase-portal 3D都市モデル（Project PLATEAU）ユースケースポータルサイト []
+   9-9fukuyama 査定図  松前郡福山町境界査定図（大正9年9月査定）松前町 
+   10-9fukushima 査定図  松前郡福島村大字福島村境界査定図（大正10年9月査定）福島町 
+   9-5akagami 査定図  松前郡赤神村境界査定図（大正9年5月査定）松前町 
+   10-9oosawa 査定図  松前郡大沢村境界査定図（大正10年9月査定）松前町 
+   10-7haraguchi 査定図  松前郡大島村大字原口村境界査定図（大正10年7月査定）松前町 
+   10-7kiyobe 査定図  松前郡大島村大字清部村境界査定図（大正10年7月査定）松前町 
+   10-9araya 査定図  松前郡荒谷村境界査定図（大正10年9月査定）松前町 
+   5-9shirakaim 査定図  松前郡大沢村大字白神村境界査定図（昭和5年9月査定）松前町 
+   10-7miyauta 査定図  松前郡吉岡村大字宮歌村境界査定図（大正10年7月査定）福島町 
+   9-8amadareishi 査定図  松前郡雨垂石村境界査定図（大正9年8月査定）松前町 
+   10-9shirafu 査定図  松前郡福島村大字白符村境界査定図（大正10年9月査定）福島町 
+   reihige 査定図  松前郡吉岡村大字礼髭村境界査定図（査定日不明）福島町 
+   yoshioka 査定図  松前郡吉岡村大字吉岡村境界査定図（査定日不明）福島町 
+   2-9kiyokawa 査定図  上磯郡上磯町大字清川村境界査定図（昭和2年9月査定）北斗市 
+osm buildings 249509 with detail 31018
+building 249164 [('yes', 229286), ('house', 7450), ('apartments', 4163), ('greenhouse', 2378), ('roof', 1425), ('residential', 940), ('school', 580), ('retail', 531), ('detached', 368), ('hotel', 266), ('commercial', 256), ('industrial', 145), ('warehouse', 121), ('semidetached_house', 112)]
+building:levels 11433 [('2', 3340), ('3', 2819), ('4', 1667), ('1', 842), ('5', 830), ('6', 523), ('7', 289), ('10', 287), ('8', 273), ('9', 180), ('13', 79), ('14', 77), ('12', 69), ('11', 64)]
+name 4833 
+name:en 1803 
+height 765 [('8', 27), ('4', 13), ('10', 12), ('3', 10), ('7.5', 10), ('5', 10), ('10.6', 9), ('7', 9), ('7.8', 9), ('8.1', 8), ('7.6', 8), ('9.3', 8), ('15', 8), ('12.7', 7)]
+leisure 247 [('sports_hall', 125), ('adult_gaming_centre', 47), ('sports_centre', 31), ('fitness_centre', 23), ('bowling_alley', 11), ('stadium', 3), ('swimming_pool', 2), ('bandstand', 2), ('sauna', 1), ('dance', 1), ('pitch', 1)]
+amenity 2265 [('shelter', 337), ('restaurant', 259), ('toilets', 235), ('community_centre', 148), ('parking', 131), ('fast_food', 114), ('place_of_worship', 98), ('social_facility', 77), ('pharmacy', 65), ('bank', 62), ('police', 61), ('post_office', 56), ('townhall', 55), ('doctors', 51)]
+office 116 [('company', 28), ('government', 24), ('estate_agent', 10), ('research', 9), ('insurance', 8), ('it', 7), ('energy_supplier', 4), ('educational_institution', 3), ('newspaper', 3), ('political_party', 2), ('moving_company', 2), ('security', 2), ('association', 2), ('architect', 2)]
+start_date 62 
+shop 1110 [('convenience', 334), ('supermarket', 166), ('car', 76), ('mall', 34), ('clothes', 28), ('car_repair', 28), ('hairdresser', 24), ('yes', 23), ('variety_store', 20), ('funeral_directors', 18), ('doityourself', 18), ('car_parts', 18), ('second_hand', 17), ('motorcycle', 14)]
+tourism 470 [('hotel', 251), ('chalet', 66), ('guest_house', 51), ('museum', 36), ('information', 15), ('apartment', 14), ('viewpoint', 13), ('motel', 6), ('hostel', 5), ('aquarium', 5), ('attraction', 2), ('resort', 1), ('picnic_site', 1), ('theme_park', 1)]
+layer 1376 [('1', 1298), ('2', 65), ('-1', 5), ('3', 5), ('0', 1), ('-3', 1), ('-2', 1)]
+roof:shape 639 [('flat', 400), ('hipped', 131), ('gabled', 58), ('pyramidal', 31), ('skillion', 10), ('round', 2), ('2 faces (pitched)', 1), ('side_hipped', 1), ('hipped-and-gabled', 1), ('gabel', 1), ('half-hipped', 1), ('cone', 1), ('hipped_lean-to', 1)]
+roof:colour 221 [('#ee6e43', 87), ('#bdc2c0', 16), ('#bc8977', 13), ('#cccccc', 12), ('#333333', 11), ('#c4b9a2', 11), ('#ffffff', 8), ('white', 8), ('#669966', 7), ('#666666', 7), ('#ccffcc', 5), ('#336633', 4), ('#99cccc', 3), ('#4c473a', 3)]
+building:part 346 [('yes', 329), ('roof', 12), ('hotel', 1), ('corridor', 1), ('colonnade', 1), ('elevator', 1), ('porch', 1)]
+building:colour 73 [('#ffffff', 35), ('white', 13), ('#C9302C', 12), ('gray', 3), ('#FFFFFF', 2), ('#ffd3ac', 1), ('#082567', 1), ('#efcc00', 1), ('#fffaf0', 1), ('#f3cfc6', 1), ('pink', 1), ('black', 1), ('#a9a9a9', 1)]
+building:material 39 [('wood', 18), ('concrete', 17), ('cement_block', 1), ('glass', 1), ('brick', 1), ('block', 1)]
+roof:material 71 [('roof_tiles', 64), ('plants', 4), ('metal sheet', 2), ('concrete', 1)]
+roof:levels 392 [('0', 354), ('1', 33), ('0.5', 4), ('4', 1)]
+religion 72 [('christian', 25), ('buddhist', 21), ('shinto', 20), ('ryukyuan', 3), ('tenrikyo', 2), ('taoist', 1)]
+building:min_level 24 [('3', 10), ('0.8', 6), ('1', 3), ('1.5', 1), ('2', 1), ('4', 1), ('1.8', 1), ('9', 1)]
+min_height 10 [('6', 3), ('6.9', 2), ('30', 1), ('6.5', 1), ('13.5', 1), ('12', 1), ('4', 1)]
+roof:direction 3 [('15', 1), ('SW', 1), ('57.2', 1)]
+roof:orientation 5 [('along', 3), ('across', 2)]
+bytes 4900149
