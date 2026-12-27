@@ -1,6 +1,6 @@
 /* Things you bump into. The shapes come from what is drawn: the part of each model below head height becomes a circle or a box, so a tree stops you at its trunk and a bench where the bench is. */
 const SOLID = { list: [], shape: new Map(), x: 1e9, z: 1e9, t: 0, ox: 0, oz: 0 };
-const SOFT = new Set(['orb', 'fish', 'grass', 'bloom', 'car', 'ped', 'hut', 's_awn', 's_sign', 's_mark', 's_paint', 's_kerb', 's_wire', 's_lens', 's_shut', 's_rib', 's_mull', 's_sch', 's_kon', 's_hana', 's_win', 's_balc']);
+const SOFT = new Set(['orb', 'fish', 'grass', 'bloom', 'car', 'ped', 'hut', 's_awn', 's_sign', 's_mark', 's_paint', 's_kerb', 's_wire', 's_lens', 's_shut', 's_rib', 's_mull', 's_sch', 's_kon', 's_hana', 's_win', 's_balc', 's_shrub', 's_bougain', 's_cane', 's_pine', 's_veg', 's_stair', 's_gym', 's_azuma', 's_backstop', 's_mangro', 's_tnet', 's_goal']);
 function solidShape(name) {
   if (SOLID.shape.has(name)) return SOLID.shape.get(name); let r = null;
   if (!SOFT.has(name) && !name.startsWith('shop_')) {

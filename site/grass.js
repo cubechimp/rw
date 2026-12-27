@@ -28,6 +28,7 @@ function grassAt(x, z) {      // how lush the ground is here: 0 none, 1 lawn, .6
   const S = NAHA.size, tx = Math.floor(x / S), tz = Math.floor(z / S), k = tx + '_' + tz, a = NAHA.tiles.get('naha:' + k), b = NAHA.tiles.get('pref:' + k), t = b && b.state === 3 ? b : null, lx = x - tx * S, lz = z - tz * S;
   const cx = Math.floor(x / CS), cz = Math.floor(z / CS), ch = nearChunks.get(cx + ',' + cz); if (!ch || !ch.mix || onField(x, z)) return 0; const NS = ch.n;
   const i = Math.min(NS - 1, Math.floor((x - cx * CS) / CS * NS + .5)), j = Math.min(NS - 1, Math.floor((z - cz * CS) / CS * NS + .5)), m = ch.mix[(j * (NS + 1) + i) * 3]; if (m < .02 && ch.mix[(j * (NS + 1) + i) * 3 + 1] > .5) return 0;
+  { const L = landAt(x, z); if (L) { if ((t && t.roads || a && a.roads) && onRoad(t || a, lx, lz, 1.2)) return 0; if (L[3] > .5) return Math.min(L[0], L[1]) > .75 || L[2] > .5 ? 0 : L[0] > .85 ? 1 : L[0] > .5 ? .6 : 0; const c = t && t.trees ? (() => { const u = clamp(Math.floor(lx / 8), 0, 95), w = clamp(Math.floor(lz / 8), 0, 95), q = w * 96 + u; return t.trees[q >> 2] >> (q & 3) * 2 & 3; })() : 0; return c === 1 ? .95 : c === 2 ? .6 : c === 3 ? .12 : .4; } }
   let v = m; if ((b && b.state !== 3) || (a && a.state !== 3)) return 0;
   if (t) {
     if (t.trees) { const u = clamp(Math.floor(lx / 8), 0, 95), w = clamp(Math.floor(lz / 8), 0, 95), q = w * 96 + u, y = t.trees[q >> 2] >> (q & 3) * 2 & 3; v = y === 1 ? 1 : y === 2 ? .6 : y === 3 ? 0 : scrubAt(x, z); }

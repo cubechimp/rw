@@ -17,3 +17,6 @@ Online play (seeing other players) only works in the hosted Claude preview, not 
 Data credits: 3D都市モデル Project PLATEAU（国土交通省）, 国土数値情報（行政区域データ）国土交通省.
 Buildings, roads and named places outside Naha: Overture Maps Foundation (includes OpenStreetMap data, ODbL).
 Roof colours and greenery: made from 地理院タイル（シームレス空中写真）, 国土地理院.
+
+Ground heights: made by processing the elevation tiles of the Geospatial Information Authority of Japan (国土地理院 標高タイルを加工して作成).
+Parks, fields, courts, walls, bridges, landmarks and convenience store locations: (c) OpenStreetMap contributors, ODbL.

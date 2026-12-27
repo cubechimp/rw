@@ -308,8 +308,8 @@ function rebase(x, z) {
 }
 function setPos(x, z) { if (INSIDE) { INSIDE = null; scene.add(me); me.scale.setScalar(PS); } P.tow = null; P.rail = null; P.surf = null; towHide(); P.fly = false; P.landing = false; $('#bFly').classList.remove('sel'); P.x = x; P.z = z; P.speed = 0; P.diving = false; P.air = false; P.jy = 0; turtle.visible = false; const h = heightAt(x, z); P.gh = h; P.mode = h > .3 ? 'land' : 'sea'; P.y = Math.max(h, 0); rebase(x, z); }
 function travelTo(x, z, label, look) {      // look: something to face on arrival
-  closeModal(); const f = $('#fade'); f.textContent = label; f.classList.add('on');
-  setTimeout(() => { setPos(x, z); if (look) { P.h = Math.atan2(look.x - x, -(look.z - z)); MARKS.nudge = tNow + 9; } cam.yaw = P.h; save(); setTimeout(() => f.classList.remove('on'), 150); }, 520);
+  closeModal(); loadShow(label);
+  setTimeout(() => { setPos(x, z); if (look) { P.h = Math.atan2(look.x - x, -(look.z - z)); MARKS.nudge = tNow + 9; } cam.yaw = P.h; LOAD.t0 = performance.now(); LOAD.stage = 0; save(); }, 420); LOAD.stage = 1;
 }
 
 /* ---------------- modals ---------------- */
@@ -381,7 +381,7 @@ let miniPin = false, miniHover = false, miniX = 0, miniZ = 0, miniSel = null, mi
 const miniBox = $('#miniBox'), miniZoom = $('#miniZoom'), miniCard = $('#miniCard');
 const miniV = () => S.mapZ === undefined ? 67 : clamp(+S.mapZ || 0, 0, 100);
 function miniRadius(big) { const R = 260000 * Math.pow(400 / 260000, miniV() / 100); return big ? R : Math.min(R, 20000); }      // the whole prefecture zoomed right out, 400 m right in
-const MINI_GAP = 25, PIN_ICON = { beach: '🏖️', rail: '🚝', air: '✈️', sight: '📍' };
+const MINI_GAP = 25, PIN_ICON = { shop: '🏪', beach: '🏖️', rail: '🚝', air: '✈️', sight: '📍' };
 function drawMini() {
   const S2 = mini.width, big = S2 > 300, R = miniRadius(big), k = S2 / 2 / R, CX = P.x + (big ? miniX : 0), CZ = P.z + (big ? miniZ : 0), sx = (x) => (x - CX) * k + S2 / 2, sy = (z) => (z - CZ) * k + S2 / 2;
   mc.fillStyle = '#1b8fee'; mc.fillRect(0, 0, S2, S2); mc.beginPath();
@@ -391,7 +391,7 @@ function drawMini() {
   for (const p of PLACES) { if (Math.abs(p.x - CX) > R || Math.abs(p.z - CZ) > R) continue; miniHits.push({ x: sx(p.x), y: sy(p.z), p }); }
   if (big && R < 60000 || !big && R < 3000) {      // beaches, stations, airports and sights: small marks that give way to each other until there is room
     const near = MINI_GAP, taken = miniHits.slice(); for (const p of MARKS.pins) {
-      if (Math.abs(p.x - CX) > R || Math.abs(p.z - CZ) > R || p.kind === 'rail' && R > 9000) continue; const q = { x: sx(p.x), y: sy(p.z), p }, on = miniSel && miniSel.p === p; if (!on && taken.some((o) => Math.abs(o.x - q.x) < near && Math.abs(o.y - q.y) < near)) continue; taken.push(q); miniHits.push(q);
+      if (Math.abs(p.x - CX) > R || Math.abs(p.z - CZ) > R || p.kind === 'rail' && R > 9000 || p.kind === 'shop' && R > 1700) continue; const q = { x: sx(p.x), y: sy(p.z), p }, on = miniSel && miniSel.p === p; if (!on && taken.some((o) => Math.abs(o.x - q.x) < near && Math.abs(o.y - q.y) < near)) continue; taken.push(q); miniHits.push(q);
     }
   }
   for (const [id, r] of remotes) { if (Math.abs(r.x - CX) > R || Math.abs(r.z - CZ) > R) continue; miniHits.push({ x: sx(r.x), y: sy(r.z), peer: id }); }
@@ -501,10 +501,10 @@ function frame(now) {
   fpsT += (now - (frame.prev || now)) / 1000; frame.prev = now; fpsN++;
   if (fpsT > 2.5) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (started && !document.hidden) { if (fps < 27 && pxr > .7) { pxr = Math.max(.7, pxr * .85); renderer.setPixelRatio(pxr); resize(); } else if (fps > 56 && pxr < PXR_MAX) { pxr = Math.min(PXR_MAX, pxr * 1.1); renderer.setPixelRatio(pxr); resize(); } } }
   if (MK.on) { makerFrame(dt); return; }
-  if (started) updatePlayer(dt); else { me.position.set(P.x - OX, P.y, P.z - OZ); }
+  if (LOAD.on) loadStep(); if (started && !LOAD.on) updatePlayer(dt); else if (!started) { me.position.set(P.x - OX, P.y, P.z - OZ); }
   if (Math.abs(P.x - OX) > 9000 || Math.abs(P.z - OZ) > 9000) rebase(P.x, P.z);
-  planChunks(P.x, P.z); pumpChunks(MOBILE ? 5 : 7); if (instDirty) rebuildInstances();
-  updateNaha(P.x, P.z, 1); updateKit(dt); updateStreet(dt); updateGrass(); updateBoards(); updateRail(); updateTraffic(dt);
+  planChunks(P.x, P.z); pumpChunks(LOAD.on ? 40 : MOBILE ? 5 : 7); if (instDirty) rebuildInstances();
+  updateNaha(P.x, P.z, LOAD.on ? 3 : 1); if (LOAD.on) { ST.t = 0; for (const t of NAHA.tiles.values()) if (t.state === 3 && t.clq >= 0) for (let i = 0; i < 6 && t.clq >= 0; i++) clutterStep(t); } updateKit(dt); updateStreet(dt); updateGrass(); updateBoards(); updateRail(); updateTraffic(dt);
   updateShore(P.x, P.z, false); shoreRectSync();
   updateCamera(dt);
   const under = camera.position.y < waveH(camera.position.x, camera.position.z, tNow) - .05 && P.diving;
@@ -514,19 +514,20 @@ function frame(now) {
   updatePlaces(tNow, P.x, P.z, S.stamps); updateMarks(P.x, P.z); updateFish(tNow, P.x, P.z); updateRemotes(dt, tNow); bagStep(dt); breakerSpray(dt); updateParticles(dt);
   if (myBubble) { myBubbleT -= dt; myBubble.position.set(me.position.x, me.position.y + 3.6 * me.scale.y, me.position.z); myBubble.scale.set(3.2 * me.scale.y, .92 * me.scale.y, 1); if (myBubbleT <= 0) { myBubble.removeFromParent(); myBubble = null; } }
   if (started && !chill) updateHud(dt);
-  renderer.render(INSIDE ? inScene : scene, camera);
+  if (!LOAD.on || frameCount % 5 === 0 || LOAD.ok > 2) renderer.render(INSIDE ? inScene : scene, camera);
 }
 async function boot(data) {
   if (data && data.stamps) Object.assign(S, data);
   refreshTitle(); applyStyle(); setLand(LAND[S.land] || S.land === 'foot' ? S.land : S.bike === false ? 'foot' : 'bike', true);
-  try { await loadWorld(); } catch (e) { $('#go').textContent = 'Could not load the islands. Reload to retry.'; return; }
-  await loadNaha(); await loadMarks(); loadRail();
+  LOAD.stage = 1; loadShow('Drawing the coastline…'); LOAD.boot = true;
+  try { await loadWorld(); } catch (e) { $('#loadT').textContent = $('#go').textContent = 'Could not load the islands. Reload to retry.'; return; }
+  loadBar(.08); $('#loadT').textContent = 'Raising the hills…'; await loadHeights(); loadBar(.16); $('#loadT').textContent = 'Laying out the towns…'; await loadNaha(); await loadLand(); loadBar(.24); $('#loadT').textContent = 'Building the castles…'; await loadMarks(); loadBar(.3); loadRail();
   initPlaces();
   const start = PLACES.find((p) => p.id === 'chatan') || PLACES[0];
   const sp = Array.isArray(S.pos) && isFinite(S.pos[0]) && isFinite(S.pos[1]) ? S.pos : [start.x, start.z];
   P.craft = CRAFT_INFO[S.craft] ? S.craft : 'jetski'; await loadBody(); me = makeIslander(S.color, S.av || S.look); me.rotation.order = 'YXZ';
   setPos(sp[0], sp[1]); P.h = Math.atan2(start.cx - start.x, -(start.cz - start.z)); cam.yaw = P.h + 2.4; rebuildMe();
-  applyMood(false); requestAnimationFrame(frame);
+  LOAD.t0 = performance.now(); LOAD.stage = 0; $('#loadT').textContent = 'Opening the shops…'; applyMood(false); requestAnimationFrame(frame);
   const go = $('#go'); go.disabled = false; go.textContent = 'Haisai! Dive in';
   initRoom(); setInterval(() => { if (started) save(); }, 6000);
   window.__rw = { MARKS, P, S, cam, camera, renderer, NAHA, nahaReady, nahaPick, nahaBlocked, toggleBike, toggleFly, setLand, TRAFFIC, KIT, INST, ST, YUI, YUIAT: yuiAt, startTow, endTow, openSports, atShore, seaNear, enterShop, leaveShop, openShop, openBiz, shopsAtDoor, currentAction, get inside() { return INSIDE; }, INST, startDive, setMood: (m) => { moodAuto = false; moodT = m; }, travelTo, setPos, openPlace, openBag, mini: { sync: miniSync, pin(v) { miniPin = v; miniSync(); }, places: () => miniHits, get guide() { return guide; } }, PLACES, get frames() { return frameCount; } };

@@ -34,7 +34,7 @@ const FOODICON = {
   pot(p, x, y, z) { p(gCyl(.56, .44, .38, 12), 0x3a3430, x, y - .1, z); p(gCyl(.5, .5, .05, 12), 0xe8642c, x, y + .1, z, 0, .3); for (const s of [-1, 1]) p(gBox(.2, .09, .2), 0x3a3430, x + s * .62, y, z); for (let i = 0; i < 4; i++) p(gSph(.11, 6, 5), [0xffffff, 0x58b947, 0xffffff, 0xffc21f][i], x - .27 + i * .18, y + .15, z + (i % 2 ? .14 : -.14)); for (const s of [-.16, .14]) p(gSph(.09, 6, 5), 0xffffff, x + s, y + .48 + s, z, [1, 1.7, 1], .5); },
   glass(p, x, y, z) { p(gCone(.42, .5, 12), 0x9fe8ff, x, y + .25, z, 0, .6, [Math.PI, 0, 0]); p(gCyl(.03, .03, .5, 5), 0xdff6ff, x, y - .2, z, 0, .5); p(gCyl(.24, .24, .04, 10), 0xdff6ff, x, y - .45, z, 0, .5); p(gSph(.1, 6, 5), 0x8fe01f, x + .18, y + .5, z, 0, .7); },
 };
-function shopGeo(kind) {      // faces -z, the wall is at z = 0, 5 m wide. Built from the front recipe f: awning, entrance, sign shape, what hangs there
+function shopGeo(kind) { if (KONB[kind]) return konbiniGeo(kind);      // faces -z, the wall is at z = 0, 5 m wide. Built from the front recipe f: awning, entrance, sign shape, what hangs there
   const C = SHOP[kind], ps = [], [aw, ent, sg, ico] = (C.f || 'none door neon glass').split(' '), dk = 0x24304a, tr = C.trim, B = (w, h, d, c, x, y, z, o) => ps.push(part(gBox(w, h, d), c, Object.assign({ p: [x, y, z] }, o || {}))), icon = (g, c, x, y, z, s, glow, rr) => ps.push(part(g, c, { p: [x, y, z], s: s || [1, 1, 1], glow: glow || 0, r: rr || [0, 0, 0] }));
   B(5, 3.3, .14, C.wall, 0, 1.65, -.05); B(5, 2.6, .18, tr, 0, -.8, -.07);
   if (kind === 'steak' || kind === 'pizza') for (let r = 0; r < 9; r++) for (let i = 0; i < 6; i++) if ((r + i) % 2) B(.8, .3, .03, 0xa8543a, -2.05 + i * .82, .22 + r * .36, -.13);      // brick
@@ -81,7 +81,7 @@ function hutGeo() {      // a small stand-alone eatery under an Okinawan red-til
     part(gBox(1.7, .16, .34), 0xfff6e6, { p: [0, 5.02, 2.3] }), part(gSph(.26, 6, 5), 0xc8663a, { p: [0, 5.3, 2.3] }), part(gBox(1.1, 1.0, .06), 0x9fdcf0, { p: [-3.02, 1.7, 2.3], r: [0, Math.PI / 2, 0], glow: .2 }), part(gBox(1.1, 1.0, .06), 0x9fdcf0, { p: [3.02, 1.7, 2.3], r: [0, Math.PI / 2, 0], glow: .2 })]);
 }
 for (const k of SHOP_KINDS) { makeInst('shop_' + k, shopGeo(k), MOBILE ? 50 : 90, scatterMat); INST['shop_' + k].q = []; }
-makeInst('hut', hutGeo(), 80, scatterMat);
+makeInst('hut', hutGeo(), 80, scatterMat); makeInst('khut', konbiniHut(), 20, scatterMat);
 const Y_AXIS = new T.Vector3(0, 1, 0);
 
 function shopTilesReady(q) { for (const set of NAHA.sets) { if (!set.idx[q.t.key]) continue; const tt = NAHA.tiles.get(set.dir + ':' + q.t.key); if (!tt || (tt.state !== 3 && tt.state !== -1)) return false; } return true; }
@@ -115,7 +115,7 @@ function placeShop(q) {
       const u = o.u + sl; if (u < o.half - .01 || u > o.L - o.half + .01) continue;
       const px = o.px + o.ux * sl, pz = o.pz + o.uz * sl, wx = t.tx * S + px, wz = t.tz * S + pz, fx = wx + n[0] * 1.7, fz = wz + n[1] * 1.7, sy = Math.min(groundAt(fx, fz), groundAt(wx, wz));
       if (sy < .3 || !free(px, pz, 4.8) || nahaBlocked(fx, fz, sy + 1)) continue;
-      doors.push([px, pz]); q.kit = 1; q.kx = wx + n[0] * .06; q.kz = wz + n[1] * .06; q.ky = sy; q.kr = Math.atan2(-n[0], -n[1]); q.ks = clamp(o.L / 5, .56, 1);
+      doors.push([px, pz]); if (t.plan) doorClear(t.plan, px, pz); q.kit = 1; q.kx = wx + n[0] * .06; q.kz = wz + n[1] * .06; q.ky = sy; q.kr = Math.atan2(-n[0], -n[1]); q.ks = clamp(o.L / 5, .56, 1);
       q.dx = fx; q.dz = fz; q.nh = Math.atan2(n[0], -n[1]); q.lx = wx + n[0] * .5; q.lz = wz + n[1] * .5; q.y = sy + 5; return;
     }
   }
@@ -133,26 +133,26 @@ function placeShop(q) {
   if (nahaBlocked(q.x, q.z, gy + 1) || (t.roads && onRoad(t, lx, lz, 2.6))) return;      // no stalls in the middle of a street
   const fi = t.foot.length; t.foot.push({ xs, zs, n: 4, a0: a0h, a1: a1h, c0: c0h, c1: c1h, top: gy + 4.2, hut: 1 });
   for (let c = clamp(Math.floor(c0h / 16), 0, 47); c <= clamp(Math.floor(c1h / 16), 0, 47); c++) for (let a = clamp(Math.floor(a0h / 16), 0, 47); a <= clamp(Math.floor(a1h / 16), 0, 47); a++) (t.cg[c * 48 + a] || (t.cg[c * 48 + a] = [])).push(fi);
-  doors.push([lx, lz]); q.kit = 1; q.hut = 1; q.kx = q.x + nx * 2.3; q.kz = q.z + nz * 2.3; q.ky = gy; q.kr = Math.atan2(-nx, -nz); q.ks = 1;
+  doors.push([lx, lz]); if (t.plan) doorClear(t.plan, lx, lz); q.kit = 1; q.hut = 1; q.kx = q.x + nx * 2.3; q.kz = q.z + nz * 2.3; q.ky = gy; q.kr = Math.atan2(-nx, -nz); q.ks = 1;
   q.dx = q.x + nx * 4; q.dz = q.z + nz * 4; q.nh = Math.atan2(nx, -nz); q.lx = q.kx; q.lz = q.kz; q.y = gy + 6.2;
 }
 function updateShops(food) {
   food.sort((a, b) => a.dd - b.dd); const KN = MOBILE ? 110 : 240, n = {}; for (const k of SHOP_KINDS) n[k] = 0; let placed = 0, huts = 0; if (food.length > KN) food.length = KN; NAHA.food = food;
-  const H = INST.hut;
+  const H = INST.hut, KH = INST.khut; let kh = 0;
   for (const q of food) {
     if (!q.placed) { if (placed >= 30 || !shopTilesReady(q)) continue; placeShop(q); placed++; if (q.sp && q.lx !== undefined) dropPoi(q); }
     if (!q.kit) continue; const I = INST['shop_' + q.kind]; if (n[q.kind] >= I.cap) continue;
     _m.compose(_p.set(q.kx - OX, q.ky, q.kz - OZ), _q.setFromAxisAngle(Y_AXIS, q.kr), _s.set(q.ks, 1, 1)); _m.toArray(I.mesh.instanceMatrix.array, n[q.kind] * 16); { const j = n[q.kind] * 3, C = I.mesh.instanceColor.array, h = q.id % 7; C[j] = [1, .94, 1, .97, .9, 1, .98][h]; C[j + 1] = [1, .97, .95, 1, .93, .97, .9][h]; C[j + 2] = [1, 1, .9, .93, 1, .9, .97][h]; } I.q[n[q.kind]++] = q;
-    if (q.hut && huts < H.cap) { _m.compose(_p, _q, _s.set(1, 1, 1)); _m.toArray(H.mesh.instanceMatrix.array, huts++ * 16); }
+    if (q.hut && KONB[q.kind]) { if (kh < KH.cap) { _m.compose(_p, _q, _s.set(1, 1, 1)); _m.toArray(KH.mesh.instanceMatrix.array, kh++ * 16); } } else if (q.hut && huts < H.cap) { _m.compose(_p, _q, _s.set(1, 1, 1)); _m.toArray(H.mesh.instanceMatrix.array, huts++ * 16); }
   }
   for (const k of SHOP_KINDS) { const M = INST['shop_' + k].mesh; M.count = n[k]; M.visible = n[k] > 0; M.instanceMatrix.needsUpdate = M.instanceColor.needsUpdate = true; M.boundingSphere = null; M.userData.q = INST['shop_' + k].q; }
-  H.mesh.count = huts; H.mesh.instanceMatrix.needsUpdate = true;
+  KH.mesh.count = kh; KH.mesh.instanceMatrix.needsUpdate = true; H.mesh.count = huts; H.mesh.instanceMatrix.needsUpdate = true;
 }
 /* The real name on each shopfront's sign board. A small pool of boards follows the nearest fronts; each name is drawn once and kept. */
 const BOARDS = { pool: [], n: MOBILE ? 12 : 34, tex: new Map(), t: 0 };
 function boardTex(q) {
   let e = BOARDS.tex.get(q.id); if (e) { e.t = tNow; return e.x; } const K = SHOP[q.kind], cv = document.createElement('canvas'); cv.width = 512; cv.height = 92; const c = cv.getContext('2d'); c.fillStyle = '#' + hexs(K.sign); c.fillRect(0, 0, 512, 92); c.fillStyle = K.ink || '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  const jp = /[\u3040-\u9fff]/.test(q.full), fam = jp ? (q.id % 3 === 0 ? '"Yuji Syuku","Hiragino Mincho ProN","Yu Mincho",serif' : '"M PLUS Rounded 1c","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif') : ['Georgia,serif', '"M PLUS Rounded 1c",sans-serif', '"Trebuchet MS",sans-serif'][q.id % 3]; c.font = '800 58px ' + fam; c.fillText(q.full.replace(/\s*[（(].*$/, '') || q.full, 256, 49, 484);
+  const name = KONB[q.kind] ? KONB[q.kind].chain : q.full, jp = /[\u3040-\u9fff]/.test(name), fam = jp ? (q.id % 3 === 0 ? '"Yuji Syuku","Hiragino Mincho ProN","Yu Mincho",serif' : '"M PLUS Rounded 1c","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif') : ['Georgia,serif', '"M PLUS Rounded 1c",sans-serif', '"Trebuchet MS",sans-serif'][q.id % 3]; c.font = '800 58px ' + fam; c.fillText(name.replace(/\s*[（(].*$/, '') || name, 256, 49, 484);
   const x = new T.CanvasTexture(cv); x.minFilter = T.LinearMipmapLinearFilter; x.anisotropy = 4; BOARDS.tex.set(q.id, { x, t: tNow }); if (BOARDS.tex.size > BOARDS.n * 3) { let old = null; for (const [k, v] of BOARDS.tex) if (v.t < tNow - 2 && (!old || v.t < old[1].t)) old = [k, v]; if (old) { old[1].x.dispose(); BOARDS.tex.delete(old[0]); } } return x;
 }
 const hexs = (n) => ('000000' + n.toString(16)).slice(-6);
@@ -163,7 +163,7 @@ function updateBoards() {
   for (const q of NAHA.food) {
     if (k >= BOARDS.n) break; if (!q.kit || q.kind === 'arcade' || q.dd > 130) continue; if (!BOARDS.tex.has(q.id) && made++ > 2) continue;
     let m = BOARDS.pool[k]; if (!m) { m = new T.Mesh(boardGeo, new T.ShaderMaterial({ uniforms: Object.assign({ map: { value: null } }, U), vertexShader: boardVert, fragmentShader: boardFrag })); scene.add(m); BOARDS.pool.push(m); }
-    m.material.uniforms.map.value = boardTex(q); const s = Math.sin(q.kr), c = Math.cos(q.kr); m.position.set(q.kx - s * .225 - OX, q.ky + 3.6, q.kz - c * .225 - OZ); m.rotation.y = q.kr + Math.PI; m.scale.x = q.ks; m.visible = true; k++;
+    m.material.uniforms.map.value = boardTex(q); const s = Math.sin(q.kr), c = Math.cos(q.kr); const zo = KONB[q.kind] ? .49 : .225; m.position.set(q.kx - s * zo - OX, q.ky + 3.6, q.kz - c * zo - OZ); m.rotation.y = q.kr + Math.PI; m.scale.x = q.ks; m.visible = true; k++;
   }
   for (; k < BOARDS.pool.length; k++) BOARDS.pool[k].visible = false;
 }
@@ -259,7 +259,7 @@ const DECOR = {      // something in the front left corner that belongs to this 
   bar(B, o, bl) { B(1.5, .8, 2.0, 0x15122b, [-3.0, .4, 1.4]); B(1.3, .05, 1.8, 0x2f9a6a, [-3.0, .83, 1.4], { glow: .5 }); for (let i = 0; i < 5; i++) o(gSph(.07, 7, 5), [0xffffff, 0xffc21f, 0xe8452c, 0x2f74e0, 0xb07cff][i], -3.4 + i * .2, .9, 1.0 + (i % 3) * .35, 0, .5); bl.push([-3.75, .35, -2.2, 2.45]); },      // a small pool table
 };
 function roomGeo(kind, seed) {
-  if (kind === 'arcade') return arcadeRoomGeo(seed);
+  if (kind === 'arcade') return arcadeRoomGeo(seed); if (KONB[kind]) return konbiniRoom(kind, seed);
   const C0 = SHOP[kind], cui = kind, C = Object.assign({}, ROOM4[C0.base], { a: C0.a, b: C0.b === 0xffffff ? 0xf3ead8 : C0.b, trim: C0.trim, lamp: C0.lamp, noren: C0.noren }, ROOMX[cui] || {}); kind = C0.base; const ps = [], blocks = [], dark = 0x24304a, r = (k) => hash(seed % 9973, k, 77);
   const B = (w, h, d, c, p, o) => ps.push(part(gBox(w, h, d), c, Object.assign({ p }, o || {})));
   B(8.4, .3, 6.8, C.floor, [0, -.15, 0], { glow: .12 });
@@ -307,10 +307,11 @@ function buildRoom(q) {
   if (!IN.pane) { IN.pane = new T.Mesh(new T.PlaneGeometry(2.1, 1.26), new T.MeshBasicMaterial({ color: 0x8fd8ff })); IN.pane.position.set(2.3, 2.05, -3.19); inScene.add(IN.pane); }
   if (IN.board) { inScene.remove(IN.board); IN.board.material.map.dispose(); IN.board.material.dispose(); IN.board.geometry.dispose(); }
   const cv = document.createElement('canvas'); cv.width = 768; cv.height = 150; const c = cv.getContext('2d'); c.fillStyle = '#3a2618'; c.fillRect(0, 0, 768, 150); c.fillStyle = '#f7e7c4'; c.fillRect(8, 8, 752, 134);
-  c.fillStyle = '#2a1a10'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 64px "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif'; c.fillText(q.full, 384, 80, 720);
+  c.fillStyle = '#2a1a10'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 64px "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif'; c.fillText(KONB[q.kind] ? KONB[q.kind].chain : q.full, 384, 80, 720);
   const tex = new T.CanvasTexture(cv); tex.minFilter = T.LinearFilter; IN.board = new T.Mesh(new T.PlaneGeometry(2.6, .51), new T.MeshBasicMaterial({ map: tex })); IN.board.position.set(2.3, 3.14, -3.18); inScene.add(IN.board);
   if (IN.menu) { inScene.remove(IN.menu); IN.menu.material.map.dispose(); IN.menu.material.dispose(); IN.menu.geometry.dispose(); IN.menu = null; }
-  if (q.kind !== 'arcade') {      // the menu, written up over the counter
+  IN.pane.visible = !KONB[q.kind];
+  if (q.kind !== 'arcade' && !KONB[q.kind]) {      // the menu, written up over the counter
     const K = SHOP[q.kind], list = shopMenu(q), mv = document.createElement('canvas'); mv.width = 1024; mv.height = 200; const m = mv.getContext('2d'), F = '"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif', dark = K.base === 'cafe' || K.base === 'bar', slips = K.base === 'eat'; m.fillStyle = slips ? '#8a5a3c' : dark ? '#26332f' : '#fff3c8'; m.fillRect(0, 0, 1024, 200); m.textBaseline = 'middle';
     list.slice(0, 6).forEach((d, i) => { const f = DATA.foods[d.id]; if (slips) { const x = 14 + i * 168; m.fillStyle = '#fffaf0'; m.fillRect(x, 12, 156, 176); m.fillStyle = '#2a1a10'; m.textAlign = 'center'; m.font = '46px ' + F; m.fillText(f[0], x + 78, 48); m.font = '800 25px ' + F; m.fillText(f[2], x + 78, 102, 146); m.fillStyle = '#c8281e'; m.font = '800 30px ' + F; m.fillText(d.y ? yen(d.y) : '★', x + 78, 152); } else { const x = 24 + (i % 2) * 506, y = 38 + Math.floor(i / 2) * 62; m.fillStyle = dark ? '#ffffff' : '#7a1f10'; m.textAlign = 'left'; m.font = '800 31px ' + F; m.fillText(f[0] + ' ' + f[2], x, y, 360); m.textAlign = 'right'; m.fillStyle = dark ? '#ffe14a' : '#d8281e'; m.fillText(d.y ? yen(d.y) : '★', x + 478, y); } });
     const mt = new T.CanvasTexture(mv); mt.minFilter = T.LinearFilter; IN.menu = new T.Mesh(new T.PlaneGeometry(4.0, .78), new T.MeshBasicMaterial({ map: mt })); IN.menu.position.set(-1.75, 3.14, -3.16); inScene.add(IN.menu);
@@ -319,7 +320,7 @@ function buildRoom(q) {
     IN.chef = makeIslander(3, 5); const hat = new T.Mesh(merge([part(gCyl(.3, .26, .36, 10), 0xffffff, { p: [0, .46, 0], glow: .3 }), part(gSph(.33, 8, 6), 0xffffff, { p: [0, .72, 0], s: [1, .6, 1], glow: .3 })]), objMat); hat.frustumCulled = false; hat.scale.setScalar(.70); hat.position.y = -.06; IN.chef.userData.parts.head.add(hat);
     IN.chef.position.set(-1.6, 0, -2.72); IN.chef.rotation.y = Math.PI; IN.chef.scale.setScalar(1);
   }
-  if (q.kind === 'arcade') { IN.chef.position.set(-3.25, 0, 1.6); IN.chef.rotation.y = -Math.PI / 2; } else { IN.chef.position.set(-1.6, 0, -2.72); IN.chef.rotation.y = Math.PI; }      // behind the counter, or behind the prize desk
+  if (KONB[q.kind]) { IN.chef.position.set(3.5, 0, -.1); IN.chef.rotation.y = Math.PI / 2; } else if (q.kind === 'arcade') { IN.chef.position.set(-3.25, 0, 1.6); IN.chef.rotation.y = -Math.PI / 2; } else { IN.chef.position.set(-1.6, 0, -2.72); IN.chef.rotation.y = Math.PI; }      // behind the counter, or behind the prize desk
   inScene.add(IN.chef); return R;
 }
 function enterShop(q) {
@@ -327,7 +328,7 @@ function enterShop(q) {
   const f = $('#fade'); f.textContent = q.full; f.classList.add('on');
   setTimeout(() => {
     const R = buildRoom(q); INSIDE = { q, id: q.id, x: 0, z: 2.3, blocks: R.blocks }; inScene.add(me); me.scale.setScalar(1); P.speed = 0; P.h = 0; P.air = false; P.jy = 0; P.x = q.dx; P.z = q.dz; me.rotation.set(0, 0, 0);
-    chefSay('Mensōre! いらっしゃい'); learn('mensore'); toast(q.full, q.addr || SHOP[q.kind].label); IN.busy = false;
+    chefSay('Mensōre! いらっしゃい'); learn('mensore'); if (KONB[q.kind] && AC) [4, 2, 5, 4].forEach((n, i) => pluck(n, .35, AC.currentTime + .1 + i * .17)); toast(KONB[q.kind] ? KONB[q.kind].en + ' ' + KONB[q.kind].chain : q.full, q.addr || SHOP[q.kind].label); IN.busy = false;
     setTimeout(() => f.classList.remove('on'), 150);
   }, 380);
 }
@@ -339,7 +340,7 @@ function leaveShop() {
   }, 300);
 }
 function insideAction() {
-  const I = INSIDE; if (I.q.kind === 'arcade') { const a = arcadeSpot(I.x, I.z); if (a) return a; } else if (I.z < -.2 && I.x < 1.4) return { label: 'Order at the counter', fn: () => openShop(I.q) };
+  const I = INSIDE; if (I.q.kind === 'arcade') { const a = arcadeSpot(I.x, I.z); if (a) return a; } else if (KONB[I.q.kind]) { const a = konbiniSpot(I.x, I.z); if (a) return a; } else if (I.z < -.2 && I.x < 1.4) return { label: 'Order at the counter', fn: () => openShop(I.q) };
   return { label: 'Leave ' + (I.q.full.length > 16 ? 'this place' : I.q.full), fn: leaveShop };
 }
 function insideStep(dt, ix, iy) {

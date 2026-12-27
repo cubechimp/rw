@@ -4,7 +4,7 @@
 'use strict';
 const RNG = { wall: MOBILE ? 45 : 85, prop: MOBILE ? 80 : 150, tall: MOBILE ? 170 : 300 };
 function fadeMat(R, extra) {
-  const m = objMaterial(true); m.uniforms = Object.assign({ uR: { value: R } }, U); m.defines.FADE = 1;
+  const m = objMaterial(true, R === RNG.tall); m.uniforms = Object.assign({ uR: { value: R } }, U); m.defines.FADE = 1;
   m.vertexShader = m.vertexShader.replace('attribute vec3 aCol;', 'uniform float uR;uniform vec3 uRing;attribute vec3 aCol;').replace('p=instanceMatrix*p;', 'p=instanceMatrix*p;{vec3 o=instanceMatrix[3].xyz;float k=1.-smoothstep(uR*.8,uR*.98,distance(o.xz,uRing.xy));p.xyz=o+(p.xyz-o)*k;}');
   return Object.assign(m, extra || {});
 }
@@ -39,7 +39,7 @@ function stInst(k, geo, cap, mat) { makeInst('s_' + k, geo, cap, mat); ST.cap[k]
   stInst('cone', merge([CY(.03, .15, .62, 0xff5a1e, 0, .35, 0), CY(.085, .11, .14, 0xffffff, 0, .38, 0, { glow: .2 }), BX(.36, .05, .36, 0x24304a, 0, .025, 0)]), 40, propMat);
   { const w = (z) => part(new T.TorusGeometry(.3, .025, 5, 14), 0x24304a, { p: [0, .32, z], r: [0, Math.PI / 2, 0] }); stInst('bike', merge([w(-.5), w(.5), BX(.035, .035, .62, 0xffffff, 0, .62, .05), BX(.035, .5, .035, 0xffffff, 0, .55, .3), BX(.035, .035, .7, 0xffffff, 0, .45, .1, { r: [.7, 0, 0] }), BX(.12, .05, .24, 0x3a2a20, 0, .84, .34), BX(.5, .035, .035, 0xc9ced3, 0, .95, -.36), BX(.035, .5, .035, 0xc9ced3, 0, .7, -.42, { r: [.2, 0, 0] }), BX(.3, .22, .26, 0xb9a27a, 0, .8, -.62)]), 90 * M, propMat); }
   { const w = (z) => CY(.21, .21, .1, 0x1b2233, 0, .21, z, { r: [0, 0, Math.PI / 2] }, 10); stInst('scoot', merge([w(-.55), w(.55), BX(.26, .12, .7, 0x3a4048, 0, .32, .02), BX(.3, .36, .62, 0xffffff, 0, .56, .42), BX(.28, .1, .6, 0x24304a, 0, .8, .38), BX(.34, .62, .1, 0xffffff, 0, .62, -.38, { r: [.25, 0, 0] }), BX(.6, .05, .05, 0x3a4048, 0, .98, -.42), SP(.09, 0xfff6c8, 0, .88, -.5, { glow: .8 }), BX(.2, .1, .02, 0xffffff, 0, .5, .78)]), 80 * M, propMat); }
-  stInst('pcar', trafficCarGeo(), 70 * M, propMat);
+  stInst('pcar', stripTop(trafficCarGeo(), 2.505), 170 * M, propMat);
   { const ps = []; for (let i = 0; i < 3; i++) ps.push(CY(.06, .06, .85, wh, -2 + i * 2, .42, 0, 0, 6)); ps.push(BX(4, .26, .05, wh, 0, .68, .06), BX(4, .05, .08, 0xd5d8d6, 0, .68, .08)); stInst('rail', merge(ps), 160 * M, propMat); }
   { const net = []; net.push(SP(.5, 0x2f74e0, 0, .1, 0, { s: [1.5, .8, .8] }), SP(.24, 0xf2f2ee, .4, .22, .2), SP(.22, 0xf2f2ee, -.3, .24, .22), SP(.2, 0xe4ecd8, .05, .3, .3)); stInst('net', merge(net), 24, propMat); }
   stInst('lens', merge([part(gCyl(.13, .13, .05, 12), 0xffffff, { r: [Math.PI / 2, 0, 0], glow: 1.6 })]), 90, propMat);
@@ -53,13 +53,17 @@ function stInst(k, geo, cap, mat) { makeInst('s_' + k, geo, cap, mat); ST.cap[k]
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setIndex(idx); stInst('wire', merge([part(g, 0x2b2f36)]), 230 * M, tallMat); }
   stInst('lamp', merge([CY(.07, .1, 7.2, 0xc9ced3, 0, 3.6, 0), CY(.04, .05, 1.8, 0xc9ced3, 0, 7.25, .8, { r: [Math.PI / 2 - .1, 0, 0] }, 6), BX(.3, .1, .7, 0xffffff, 0, 7.36, 1.7, { glow: .8 })]), 60, tallMat);
   const leaf = (r, c, x, y, z, s) => part(gIco(r), c, { p: [x, y, z], s: s || [1, 1, 1] });
-  stInst('ctree', merge([part(gTube(.16, .26, 2.4, 5), 0x7d6248, { p: [0, 1.2, 0] }), leaf(1.7, 0xffffff, 0, 3.4, 0, [1.15, .85, 1.15]), leaf(1.25, 0xe9f5dc, 1, 4.1, .4), leaf(1.15, 0xdff0d0, -.9, 3.9, -.5), leaf(.9, 0xf6ffe8, .1, 4.9, .1)]), 2600 * M, tallMat);
+  stInst('ctree', merge([part(gTube(.16, .26, 2.4, 5), 0x7d6248, { p: [0, 1.2, 0] }), leaf(1.7, 0xffffff, 0, 3.4, 0, [1.15, .85, 1.15]), leaf(1.25, 0xe9f5dc, 1, 4.1, .4), leaf(1.15, 0xdff0d0, -.9, 3.9, -.5), leaf(.9, 0xf6ffe8, .1, 4.9, .1)]), 4200 * M, tallMat);
   { const ps = []; for (let k = 0; k < 7; k++) ps.push(part(gTube(.05, .09, 2.6, 4), 0x8a7056, { p: [Math.cos(k * .9) * (.3 + k * .1), 1.2, Math.sin(k * .9) * (.3 + k * .1)] })); ps.push(part(gTube(.4, .6, 2.6, 6), 0x7d6248, { p: [0, 1.3, 0] }), leaf(2.9, 0xffffff, 0, 3.9, 0, [1.3, .62, 1.3]), leaf(2, 0xe6f2da, 1.9, 4.5, .8, [1, .7, 1]), leaf(1.9, 0xe9f5dc, -1.7, 4.3, -1, [1, .7, 1])); stInst('banyan', merge(ps), 300 * M, tallMat); }      // gajumaru, with its hanging roots
   stInst('stpalm', palmGeo(), 260 * M, tallMat);
   // paint on the road
-  const q = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); stInst('paint', merge([part(q, 0xffffff, { glow: .05 })]), 2200 * M, paintMat);
+  const q = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); stInst('paint', merge([part(q, 0xffffff, { glow: .05 })]), 4200 * M, paintMat);
   stInst('kerb', merge([BX(1, .2, 1, 0xc9c8c2, 0, .02, 0), BX(1, .02, 1, 0xdddcd6, 0, .13, 0)]), 1500 * M, propMat);
 })();
+function doorClear(P_, x, z) { const far = (e) => Math.hypot(e.x - x, e.z - z) > 5.5; P_.trees = P_.trees.filter(far); P_.items = P_.items.filter((e) => far(e) || e.k === 'bus' || e.k === 'lamp'); }      // nobody plants a tree in a shop door
+function stripTop(g, y) {      // the parked cars go without the surfboard
+  const p = g.attributes.position, keep = []; for (let i = 0; i < p.count; i += 3) if (Math.min(p.getY(i), p.getY(i + 1), p.getY(i + 2)) < y) keep.push(i, i + 1, i + 2); const o = new T.BufferGeometry(); for (const k in g.attributes) { const a = g.attributes[k], n = a.itemSize, r = new Float32Array(keep.length * n); keep.forEach((v, i) => { for (let j = 0; j < n; j++) r[i * n + j] = a.array[v * n + j]; }); o.setAttribute(k, new T.BufferAttribute(r, n)); } return o;
+}
 function sPut(k, x, y, z, rot, sx, sy, sz, tint) {
   const I = INST['s_' + k], n = ST.n[k]; if (n >= I.cap) return; ST.n[k] = n + 1; const a = I.mesh.instanceMatrix.array, o = n * 16, c = Math.cos(rot), s = Math.sin(rot); sx = sx || 1; sy = sy || 1; sz = sz || 1;
   a[o] = c * sx; a[o + 1] = 0; a[o + 2] = -s * sx; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = sy; a[o + 6] = 0; a[o + 7] = 0; a[o + 8] = s * sz; a[o + 9] = 0; a[o + 10] = c * sz; a[o + 11] = 0; a[o + 12] = x - OX; a[o + 13] = y; a[o + 14] = z - OZ; a[o + 15] = 1;
@@ -166,7 +170,7 @@ function streetPlan(t) {      // once per tile: where everything along its roads
   const open = []; for (const s of P_.sig) { take(s.x, s.z); open.push([s.x, s.z, 5]); } for (const e of P_.paint) if (e[5] === .45) open.push([e[0], e[1], 5.5]);
   const rank = { bus: 0, lamp: 1, stop: 2, ishi: 2, post: 3, vend: 3, mirror: 4, bench: 5 }, rails = P_.items.filter((e) => e.k === 'rail'), rest = P_.items.filter((e) => e.k !== 'rail').sort((a, b) => (rank[a.k] || 6) - (rank[b.k] || 6)).filter((e) => { if (e.k !== 'bike' && taken(e.x, e.z, 1.15)) return false; take(e.x, e.z); if (e.k === 'bus') open.push([e.x, e.z, 6]); return true; });
   P_.poles.forEach((e) => { if (taken(e.x, e.z, 1.1)) e.y = -99; else take(e.x, e.z); }); P_.trees = P_.trees.filter((e) => !taken(e.x, e.z, 1.6) && !markCovers(t.tx * S + e.x, t.tz * S + e.z)); const near = (x, z) => open.some((o) => Math.abs(o[0] - x) < o[2] && Math.hypot(o[0] - x, o[1] - z) < o[2]);
-  P_.items = rest.concat(rails.filter((e) => !near(e.x, e.z))); P_.kerb = P_.kerb.filter((e) => !open.some((o) => o[2] === 5.5 && Math.hypot(o[0] - e[0], o[1] - e[1]) < 4)); return P_;
+  P_.items = rest.concat(rails.filter((e) => !near(e.x, e.z))); P_.kerb = P_.kerb.filter((e) => !open.some((o) => o[2] === 5.5 && Math.hypot(o[0] - e[0], o[1] - e[1]) < 4)); landPlan(t, P_); if (t.doors) for (const d of t.doors) doorClear(P_, d[0], d[1]); return P_;
 }
 const LEAF = [[.24, .55, .30], [.33, .64, .32], [.20, .48, .34], [.42, .68, .30], [.28, .58, .24]];
 
@@ -196,14 +200,15 @@ function updateStreet(dt) {
     if (t.state !== 3) continue; const x0 = t.tx * S, z0 = t.tz * S, d = Math.hypot(Math.max(x0 - P.x, 0, P.x - x0 - S), Math.max(z0 - P.z, 0, P.z - z0 - S)); if (d > RNG.tall) continue;
     if (d < RNG.prop && t.foot && !high && !P.diving) t.foot.forEach((f, i) => { if (!f.walls || f.cx === undefined) return; const dd = Math.hypot(x0 + f.cx - P.x, z0 + f.cz - P.z); if (dd > RNG.prop + 10) return; if (!f.by) f.by = besides(t, f, i); for (const e of f.by) { const y = groundAt(e[1], e[2]); if (y > .3) sPut(e[0], e[1], y, e[2], e[3], e[5], 1, 1, e[4]); } if (f.biz) for (const s of signsOf(t, f)) sgn.push([Math.hypot(s.x - P.x, s.z - P.z), s, f]); });
     if (t.set !== 'pref' || !t.roads) continue; if (!t.plan) { if (planned++) continue; const nk = NAHA.sets[0] && NAHA.sets[0].idx[t.key], nt = NAHA.tiles.get('naha:' + t.key); if (nk && !(nt && nt.state === 3)) continue; t.plan = streetPlan(t); }
-    const Q = t.plan, near = (e, R) => { const a = x0 + e.x - P.x, b = z0 + e.z - P.z; return a * a + b * b < R * R; }, gy = (e) => { if (e.y === null || e.y === undefined) { const X = x0 + e.x, Z = z0 + e.z, y = groundAt(X, Z); if (nearChunks.get(Math.floor(X / CS) + ',' + Math.floor(Z / CS)) === undefined) return -99; e.y = y < .4 ? -99 : y; } return e.y; };
+    const Q = t.plan, near = (e, R) => { const a = x0 + e.x - P.x, b = z0 + e.z - P.z; return a * a + b * b < R * R; }, gy = (e) => { if (e.y === null || e.y === undefined) { const X = x0 + e.x, Z = z0 + e.z, y = groundAt(X, Z); if (nearChunks.get(Math.floor(X / CS) + ',' + Math.floor(Z / CS)) === undefined) return -99; e.y = y < .4 && !e.wet ? -99 : y; } return e.y; };
     for (const e of Q.trees) if (near(e, RNG.tall)) { const y = gy(e); if (y > -50) { const c = e.k === 'stpalm' ? null : LEAF[Math.floor((e.c || .3) * 5)]; sPut(e.k, x0 + e.x, y - .1, z0 + e.z, e.s * 40, e.s, e.s, e.s, c); } }
     for (const e of Q.poles) if (near(e, RNG.tall)) {
       if (e.y === null) { gy(e); if (e.y !== null && e.y > -50 && nahaBlocked(x0 + e.x, z0 + e.z, e.y + 1)) e.y = -99; } if (e.y === null || e.y < -50) continue; sPut(e.tr ? 'polet' : 'pole', x0 + e.x, e.y - .3, z0 + e.z, e.rot);
       let j = e.prev, hop = 0; while (j >= 0 && hop < 2) { const o = Q.poles[j]; gy(o); if (o.y !== null && o.y > -50) { if (ST.n.wire < ST.cap.wire) { const dx = o.x - e.x, dz = o.z - e.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L; if (L < 70) matPut(INST.s_wire, ST.n.wire++, x0 + e.x, e.y - .3, z0 + e.z, uz, 0, -ux, 0, 1, 0, dx, o.y - e.y, dz); } break; } j = o.prev; hop++; }
     }
     if (high) continue;
-    for (const e of Q.items) if (near(e, e.tall ? RNG.tall : RNG.prop)) { const y = gy(e); if (y < -50) continue; if (e.bad === undefined) e.bad = e.k !== 'ishi' && nahaBlocked(x0 + e.x, z0 + e.z, y + 1); if (e.bad) continue; if (e.k === 'ishi') signPut('sign', x0 + e.x, y + .42, z0 + e.z, e.rot, .42, .95, .16, 0); else sPut(e.k, x0 + e.x, y, z0 + e.z, e.rot, 1, 1, 1, e.tint); }
+    for (const e of Q.items) if (near(e, e.tall ? RNG.tall : RNG.prop)) { const y = gy(e); if (y < -50) continue; if (e.bad === undefined) e.bad = e.k !== 'ishi' && nahaBlocked(x0 + e.x, z0 + e.z, y + 1); if (e.bad) continue; if (e.k === 'ishi') signPut('sign', x0 + e.x, y + .42, z0 + e.z, e.rot, .42, .95, .16, 0); else sPut(e.k, x0 + e.x, y, z0 + e.z, e.rot, e.sx || 1, e.sy || 1, e.sz || 1, e.tint); }
+    if (t.fields && t.fields.length) fieldStep(t, x0, z0);
     for (const e of Q.paint) if (ST.n.paint < ST.cap.paint) { const a = x0 + e[0] - P.x, b = z0 + e[1] - P.z; if (a * a + b * b > RNG.prop * RNG.prop) continue; const n = ST.n.paint++; layFlat(INST.s_paint, n, x0 + e[0], z0 + e[1], e[2], e[3], e[4], e[5]); INST.s_paint.mesh.instanceColor.array.set(e[6] ? [1, .8, .25] : [.95, .95, .93], n * 3); }
     for (const e of Q.kerb) if (ST.n.kerb < ST.cap.kerb) { const a = x0 + e[0] - P.x, b = z0 + e[1] - P.z; if (a * a + b * b < RNG.prop * RNG.prop * .5) layFlat(INST.s_kerb, ST.n.kerb++, x0 + e[0], z0 + e[1], e[2], e[3], 6.02, .2, .01); }
     for (const e of Q.marks) if (near(e, 70) && ST.n.mark < ST.cap.mark) { const n = ST.n.mark++; layFlat(INST.s_mark, n, x0 + e.x, z0 + e.z, e.ux, e.uz, e.l, e.w, .05); INST.s_mark.slot.array[n] = 1; }

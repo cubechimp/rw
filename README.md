@@ -28,3 +28,10 @@ Building heights outside Naha are only as good as the source: where no height or
 from the footprint, and the game says so when you tap the building.
 
 Online play (seeing other players) only works in the Claude-hosted preview; the public site is single-player until it gets a server.
+
+### Land cover, heights and landmarks
+
+| What | Source | Script |
+|---|---|---|
+| Parks, fields, courts, walls, trees, convenience stores, bridges, building detail, landmarks | © OpenStreetMap contributors (ODbL) | `pipeline/landmarks.py`, `marks.py`, `land.py`, `bldg.py`, `tiles.py` |
+| Ground heights | 国土地理院 標高タイル (dem_png) を加工して作成 | `pipeline/dem.py`, `tiles.py` |

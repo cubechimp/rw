@@ -122,9 +122,16 @@ function demAt(x, z) {
   demW = ((W[o] * (1 - u) + W[o + 1] * u) * (1 - v) + (W[o + n] * (1 - u) + W[o + n + 1] * u) * v) / 255; if (demW <= 0) return 0;
   return ((H[o] * (1 - u) + H[o + 1] * u) * (1 - v) + (H[o + n] * (1 - u) + H[o + n + 1] * u) * v) * DEMR.q - 2;
 }
+/* real ground heights for every island, on a 32 m grid (land/dem.json, from the elevation tiles of the Geospatial Information Authority of Japan) */
+const DEMP = { t: null, S: 2048, n: 64 };
+async function loadHeights() { try { const r = await fetch('land/dem.json'); if (!r.ok) return; const j = await r.json(); DEMP.n = j.n; DEMP.S = j.n * j.step; DEMP.t = new Map(); for (const k in j.t) { const v = j.t[k], q = k.split('_').map(Number), b = atob(v[2]), a = new Float32Array(b.length); for (let i = 0; i < b.length; i++) a[i] = v[0] + b.charCodeAt(i) * v[1]; DEMP.t.set((q[0] + 512) * 1024 + q[1] + 512, a); } } catch (e) { DEMP.t = null; } }
+let _dk = -1, _da = null;
+function demCell(i, j) { const n = DEMP.n, a = Math.floor(i / n), b = Math.floor(j / n), k = (a + 512) * 1024 + b + 512; if (k !== _dk) { _dk = k; _da = DEMP.t.get(k) || null; } return _da ? _da[(j - b * n) * n + i - a * n] : 0; }
+function demReal(x, z) { const st = DEMP.S / DEMP.n, fx = x / st, fz = z / st, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j; return (demCell(i, j) * (1 - u) + demCell(i + 1, j) * u) * (1 - v) + (demCell(i, j + 1) * (1 - u) + demCell(i + 1, j + 1) * u) * v; }
 /* exact height from signed coast distance; call after sdFrom (uses raster) */
 function heightFrom(x, z, sd) {
   sampleR(x, z);
+  if (sd >= 0 && DEMP.t) { const h = .04 + Math.max(demReal(x, z), .45 + Math.min(sd, 60) * .012) * smooth(0, 24, sd), rh = demAt(x, z); return demW > 0 ? lerp(h, 0.04 + Math.max(rh, .3) * smooth(0, 22, sd), demW) : h; }
   if (sd >= 0) {
     const k = smooth(18, 300, sd);
     const det = (vnoise(x / 70, z / 70) - 0.5) * 6 + (vnoise(x / 23, z / 23) - 0.5) * 2;
@@ -193,23 +200,29 @@ function waveH(rx, rz, t) {      // must match GL_WAVE, render coords
   return h * amp + breakAt(rx + OX, rz + OZ, t).h;
 }
 
-function objMaterial(ringCut) {
+function objMaterial(ringCut, canopy) {
   return new T.ShaderMaterial({
-    uniforms: U, side: T.DoubleSide, defines: ringCut ? { RINGCUT: 1 } : {},
-    vertexShader: `attribute vec3 aCol;attribute float aGlow;varying vec3 vCol,vN,vW;varying float vGlow;
-      void main(){vec4 p=vec4(position,1.);vec3 n=normal;
+    uniforms: U, side: T.DoubleSide, defines: Object.assign({}, ringCut ? { RINGCUT: 1 } : {}, canopy ? { CANOPY: 1 } : {}),
+    vertexShader: `attribute vec3 aCol;attribute float aGlow;varying vec3 vCol,vN,vW;varying float vGlow;varying float vCn;
+      void main(){vec4 p=vec4(position,1.);vec3 n=normal;vCn=0.;
         #ifdef USE_INSTANCING
           p=instanceMatrix*p;n=mat3(instanceMatrix)*n;
+          #ifdef CANOPY
+            vCn=smoothstep(1.7,2.4,position.y)*(1.-smoothstep(2.4,3.2,distance(cameraPosition.xz,instanceMatrix[3].xz)/length(instanceMatrix[0].xyz)));
+          #endif
         #endif
         vCol=aCol;
         #ifdef USE_INSTANCING_COLOR
           vCol*=instanceColor;
         #endif
         vec4 w=modelMatrix*p;vW=w.xyz;vN=normalize(mat3(modelMatrix)*n);vGlow=aGlow;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `varying vec3 vCol,vN,vW;varying float vGlow;${GL_COMMON}
+    fragmentShader: `varying vec3 vCol,vN,vW;varying float vGlow;varying float vCn;${GL_COMMON}
       void main(){
         #ifdef RINGCUT
           if(distance(vW.xz,uRing.xy)>uRing.z+45.)discard;
+        #endif
+        #if defined(RINGCUT)||defined(FADE)
+          {float cd=distance(cameraPosition,vW);float dt=fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))));if(cd<3.4&&dt>smoothstep(1.6,3.4,cd)||dt<vCn)discard;}      // melts away when the camera pushes into it
         #endif
         vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;
         float dl=max(dot(n,uSunDir),0.);float hemi=n.y*.5+.5;
@@ -220,7 +233,7 @@ function objMaterial(ringCut) {
       }`,
   });
 }
-const objMat = objMaterial(false), scatterMat = objMaterial(true);
+const objMat = objMaterial(false), scatterMat = objMaterial(true), leafMat = objMaterial(true, true);
 const glassMat = new T.ShaderMaterial({
   uniforms: U, vertexShader: objMat.vertexShader,
   fragmentShader: `varying vec3 vCol,vN,vW;varying float vGlow;${GL_COMMON}
@@ -395,7 +408,7 @@ function terrainMat(far) {
       void main(){vCol=aCol;vMix=aMix;vN=normal;vTown=aTown;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
     fragmentShader: `varying vec3 vCol,vN,vW,vMix;varying float vTown;uniform float uFar;uniform vec3 uShallow,uDeep;uniform sampler2D uGT,uWT;
       #ifdef HAS_ROAD
-      uniform sampler2D uRoad,uCover;uniform vec3 uRoadRect;uniform float uPx;
+      uniform sampler2D uRoad,uCover,uLand;uniform vec3 uRoadRect;uniform float uPx;
       #endif
       ${GL_COMMON}
       float grid(vec2 p,float w){vec2 d=abs(fract(p-.5)-.5),f=fwidth(p)+1e-4;vec2 l=1.-smoothstep(vec2(w),vec2(w)+f*1.2,d);return max(l.x,l.y)*clamp(1.4-2.2*max(f.x,f.y),0.,1.);}      // thin joints that fade out before they shimmer
@@ -422,11 +435,16 @@ function terrainMat(far) {
           vec2 mk=(texture2D(uRoad,ruv).rg*2.+texture2D(uRoad,ruv+e.xy).rg+texture2D(uRoad,ruv-e.xy).rg+texture2D(uRoad,ruv+e.yx).rg+texture2D(uRoad,ruv-e.yx).rg)/6.;float rr=mk.r;
           float g1=g2.a;vec4 cv=texture2D(uCover,ruv);float jit=(g1-.5)*.5+(g.r-.5)*.14;
           float grain=(g3.g-.5)*nr,stain=smoothstep(.45,.75,g.a);
-          vec3 pave=vec3(.66,.645,.60)*(.88+.18*g1)*(1.+grain*.14)*(1.-.07*stain);pave*=1.-.10*grid(vW.xz*.5,.006);
-          vec3 gc=mix(col,pave,cv.a*.85);
-          gc=mix(gc,turf(vec3(.50,.66,.36),g,g2,nr),smoothstep(.60,.72,g1+(g.r-.5)*.10)*(1.-smoothstep(.02,.2,mk.r+mk.g))*.85);      // weeds and scrub on bare lots
+          vec4 ld=texture2D(uLand,ruv);
+          vec3 soil=vec3(.70,.56,.40)*(.86+.2*g1)*(.84+.16*g.b)*(1.+grain*.2),pave=vec3(.69,.68,.64)*(.92+.12*g1)*(1.+grain*.12)*(1.-.08*stain);
+          float bare=smoothstep(.54,.68,g.a*.6+g1*.4+(1.-min(1.,cv.r+cv.g+cv.b))*.05);      // where nothing is mapped: rough grass with worn patches of earth
+          vec3 gc=mix(turf(mix(vec3(.46,.67,.32),vec3(.60,.68,.38),smoothstep(.4,.65,g1)),g,g2,nr),soil,bare*.55);
           gc=mix(gc,turf(vec3(.47,.74,.32),g,g2,nr),smoothstep(.38,.56,cv.r+jit));gc=mix(gc,turf(vec3(.33,.58,.28),g,g2,nr),smoothstep(.38,.56,cv.g+jit));
-          gc=mix(gc,vec3(.76,.60,.42)*(.86+.2*g1)*(.80+.20*g.b)*(1.+grain*.2),smoothstep(.4,.6,cv.b+jit));
+          gc=mix(gc,vec3(.76,.60,.42)*(.86+.2*g1)*(.80+.20*g.b)*(1.+grain*.2),smoothstep(.4,.6,cv.b+jit)*.7);
+          {vec3 lg=mix(pave,vec3(.33,.345,.37)*(1.+grain*.3)*(.94+.1*g1),smoothstep(.3,.7,ld.b));float ej=(g.r-.5)*.3*nr+(g1-.5)*.2;      // what the map knows: concrete, tar, lawn, earth, sand, painted courts
+          lg=mix(lg,soil*vec3(1.05,.92,.80),smoothstep(.2,.6,ld.g+ej*step(.05,ld.g)));lg=mix(lg,turf(mix(vec3(.47,.74,.32),vec3(.33,.57,.27),smoothstep(.2,.5,ld.g)),g,g2,nr),smoothstep(.3,.62,ld.r+ej*step(.05,ld.r)));
+          float sa=smoothstep(.7,.95,min(ld.r,ld.g))*(1.-ld.b),cg=smoothstep(.7,.95,min(ld.r,ld.b))*(1.-ld.g),cr=smoothstep(.7,.95,min(ld.g,ld.b))*(1.-ld.r),cb=smoothstep(.7,.95,min(ld.r,min(ld.g,ld.b)));
+          lg=mix(lg,vec3(.93,.87,.72)*(.93+.1*g1)*(1.+grain*.12),sa);lg=mix(lg,vec3(.30,.56,.42)*(1.+grain*.08),cg);lg=mix(lg,vec3(.74,.36,.28)*(1.+grain*.08),cr);lg=mix(lg,vec3(.27,.49,.68)*(1.+grain*.08),cb);gc=mix(gc,lg,smoothstep(.35,.65,ld.a));}
           col=mix(col,gc,smoothstep(.4,1.2,vW.y));
           vec2 bk=vW.xz*vec2(2.4,4.8);bk.x+=.5*mod(floor(bk.y),2.);float bh=hsh(floor(bk));      // brick-laid pavers, each its own shade
           vec3 walk=mix(vec3(.74,.70,.64),vec3(.70,.70,.69),smoothstep(.35,.65,g1));walk*=1.+(bh-.5)*.13*nr+grain*.10;walk=mix(walk,walk*vec3(1.05,.93,.86),step(.86,bh)*nr*.6);walk*=1.-.20*grid(bk,.035);
@@ -548,7 +566,7 @@ function makeInst(name, geom, cap, mat) {
   const m = new T.InstancedMesh(geom, mat, cap); m.count = 0; m.frustumCulled = false;
   m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); scene.add(m); INST[name] = { mesh: m, cap };
 }
-makeInst('palm', palmGeo(), MOBILE ? 1400 : 2600, scatterMat); makeInst('tree', treeGeo(), MOBILE ? 2600 : 5200, scatterMat);
+makeInst('palm', palmGeo(), MOBILE ? 1400 : 2600, leafMat); makeInst('tree', treeGeo(), MOBILE ? 2600 : 5200, leafMat);
 makeInst('house', houseGeo(), MOBILE ? 1500 : 3000, scatterMat); makeInst('tower', towerGeo(), MOBILE ? 500 : 1000, scatterMat);
 makeInst('orb', orbGeo(), 400, objMat);
 const INST_TYPES = ['palm', 'tree', 'house', 'tower', 'orb'];
@@ -562,7 +580,7 @@ const gridIdx = (N) => { const a = []; const w = N + 1; for (let j = 0; j < N; j
 const nearChunks = new Map(), farChunks = new Map(); let instDirty = false;
 const collected = new Map();
 const TC = { sand: [.99, .94, .80], wet: [.88, .82, .66], grass: [.47, .76, .33], field: [.74, .88, .40], jungle: [.20, .52, .27], rock: [.74, .72, .64], town: [.84, .84, .80],
-  real: [.66, .67, .63], seasand: [.97, .98, .88], coralA: [.33, .47, .42], coralB: [.56, .38, .52], deep: [.05, .30, .45] };
+  real: [.50, .68, .36], seasand: [.97, .98, .88], coralA: [.33, .47, .42], coralB: [.56, .38, .52], deep: [.05, .30, .45] };
 const _c = [0, 0, 0];
 function mix3(a, b, t) { _c[0] = lerp(a[0], b[0], t); _c[1] = lerp(a[1], b[1], t); _c[2] = lerp(a[2], b[2], t); return _c; }
 
@@ -611,7 +629,7 @@ function buildNear(cx, cz) {
       if (dw > 0) c = mix3(c, TC.real, dw * .9);
       const rk = smooth(.35, .7, slope); c = mix3(c, TC.rock, rk);
       const sw = 1 - smooth(10, 26 + 26 * vnoise(x / 90, z / 90), sd); if (sw > 0) c = mix3(c, sd < 4 ? TC.wet : TC.sand, sw);
-      mixA[o] = (1 - sw) * (1 - rk) * (1 - dw * .9) * (1 - smooth(.12, .5, dens) * .6); mixA[o + 1] = sw; mixA[o + 2] = rk * (1 - sw);
+      mixA[o] = (1 - sw) * (1 - rk) * (1 - smooth(.12, .5, dens) * .6); mixA[o + 1] = sw; mixA[o + 2] = rk * (1 - sw);
     } else {
       const dep = -h, cn = vnoise(x / 40, z / 40) * vnoise(x / 13, z / 13);
       c = mix3(TC.wet, TC.seasand, smooth(0, 1.2, dep));
