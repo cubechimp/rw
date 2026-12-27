@@ -15,7 +15,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir -p out && python3 pipeline/landmarks.py out/osm.json 2>&1 | tee out/log.txt
+      - run: pip install osmium && curl -fsSL -o region.pbf https://download.geofabrik.de/asia/japan/kyushu-latest.osm.pbf && ls -la region.pbf
+      - run: mkdir -p out && python3 pipeline/landmarks.py out/osm.json region.pbf 2>&1 | tee out/log.txt
       - name: Keep the result on its own branch
         run: |
           cd out
