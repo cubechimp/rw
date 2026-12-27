@@ -72,7 +72,7 @@ function setGear(g, q) {
   const u = g.userData, key = q[0] + ',' + q[1] + ',' + q[2]; if (u.gearKey === key) return; u.gearKey = key;
   if (u.gear) for (const m of u.gear) m.removeFromParent(); u.gear = [];
   const add = (parent, geo) => { const m = new T.Mesh(geo, objMat); m.frustumCulled = false; parent.add(m); u.gear.push(m); };
-  if (q[0] > 0 && q[0] < 16) add(u.parts.handR, handGeo(q[0])); if (q[1] === 1 || q[1] === 2) { add(u.parts.head, hatGeo(q[1])); const h = u.gear[u.gear.length - 1]; h.scale.setScalar(.76); h.position.y = -.02; } if (q[2]) { add(u.parts.torso, packGeo()); const b = u.gear[u.gear.length - 1]; b.scale.setScalar(.78); b.position.set(0, .06, -.095); }
+  if (q[0] > 0 && q[0] < 16) add(u.parts.handR, handGeo(q[0])); if (q[1] === 1 || q[1] === 2) { add(u.parts.head, hatGeo(q[1])); const h = u.gear[u.gear.length - 1]; h.scale.setScalar(.70); h.position.y = -.03; } if (q[2]) { add(u.parts.torso, packGeo()); const b = u.gear[u.gear.length - 1]; b.scale.setScalar(.82); b.position.set(0, .13, .015); }
 }
 
 /* ---------- bubbles and petals ---------- */
@@ -174,9 +174,10 @@ function openBag(page, sub) {      // page 0: what you carry; page 1: things to 
     const arc = nearestArcade(); if (arc && !INSIDE) go.append(row('🕹️', 'Game centre', 'Go to ' + arc.name + ' · ' + fmtDist(arc.dist) + ' away', false, () => travelTo(arc.x + 7, arc.z + 7, 'Off to ' + arc.name + '…')));
     body.append(passportBody(sub || 0));
   };
-  if (page) activities(); else render();
+  if (page) activities(); else { render(); }
+  const looks = !page && !INSIDE && !P.rail ? el('button', { class: 'mkOpt', style: 'width:100%;font-size:14px;margin:6px 0 2px', on: { click: () => { closeModal(); openMaker('bag'); } } }, '👕 Change clothes and looks') : '';
   const tabs = el('div', { class: 'tabs', role: 'tablist' }); ['🎒 Items', '🌺 Activities'].forEach((n, i) => tabs.append(el('button', { role: 'tab', 'aria-selected': String(i === page), on: { click: () => openBag(i) } }, n)));
-  openModal(el('div', null, el('div', { class: 'head' }, el('div', { class: 'seal' }, el('span', null, '🎒'), el('small', null, 'BAG')), el('div', null, el('h2', { id: 'mTitle' }, 'Your bag', el('small', null, 'かばん')))), tabs, body));
+  openModal(el('div', null, el('div', { class: 'head' }, el('div', { class: 'seal' }, el('span', null, '🎒'), el('small', null, 'BAG')), el('div', null, el('h2', { id: 'mTitle' }, 'Your bag', el('small', null, 'かばん')))), tabs, looks, body));
 }
 
 /* ---------- emote panel ---------- */

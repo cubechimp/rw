@@ -444,7 +444,7 @@ let lastSent = '';
 function readPeer(pr) {
   const s = pr.presence || {}, num = (v) => typeof v === 'number' && isFinite(v); if (!num(s.x) || !num(s.z)) return null;
   const n = Array.isArray(s.n) ? [s.n[0] | 0, s.n[1] | 0] : [0, 0], c = num(s.c) ? clamp(Math.round(s.c), 0, 7) : 0;
-  return { x: clamp(s.x, -6e5, 6e5), z: clamp(s.z, -6e5, 6e5), y: num(s.y) ? clamp(s.y, -10, 600) : 0, h: num(s.h) ? s.h : 0, m: num(s.m) ? clamp(Math.round(s.m), 0, 13) : 0, i: num(s.i) ? s.i >>> 0 : 0, ix: num(s.ix) ? clamp(s.ix, -14, 14) : 0, iz: num(s.iz) ? clamp(s.iz, -5, 5) : 0, d: s.d ? 1 : 0, n, c, e: num(s.e) ? clamp(Math.round(s.e), 0, EMOTES.length - 1) : 0, j: num(s.j) ? s.j : 0, u: num(s.u) ? s.u : 0, uk: num(s.uk) ? clamp(Math.round(s.uk), 0, 3) : 0, q: Array.isArray(s.q) ? [clamp(s.q[0] | 0, 0, 15), clamp(s.q[1] | 0, 0, 2), s.q[2] ? 1 : 0] : [0, 0, 0], et: num(s.et) ? s.et : 0, l: num(s.l) ? clamp(Math.round(s.l), 0, LOOKS.length - 1) : 0, nk: n.join('_') + '_' + c + '_' + (s.l | 0) };
+  return { x: clamp(s.x, -6e5, 6e5), z: clamp(s.z, -6e5, 6e5), y: num(s.y) ? clamp(s.y, -10, 600) : 0, h: num(s.h) ? s.h : 0, m: num(s.m) ? clamp(Math.round(s.m), 0, 13) : 0, i: num(s.i) ? s.i >>> 0 : 0, ix: num(s.ix) ? clamp(s.ix, -14, 14) : 0, iz: num(s.iz) ? clamp(s.iz, -5, 5) : 0, d: s.d ? 1 : 0, n, c, e: num(s.e) ? clamp(Math.round(s.e), 0, EMOTES.length - 1) : 0, j: num(s.j) ? s.j : 0, u: num(s.u) ? s.u : 0, uk: num(s.uk) ? clamp(Math.round(s.uk), 0, 3) : 0, q: Array.isArray(s.q) ? [clamp(s.q[0] | 0, 0, 15), clamp(s.q[1] | 0, 0, 2), s.q[2] ? 1 : 0] : [0, 0, 0], et: num(s.et) ? s.et : 0, a: avDec(s.a) || (s.l | 0), nk: n.join('_') + '_' + c + '_' + String(s.a).slice(0, 20) };
 }
 async function initRoom() {
   let room = null; try { room = window.claude && window.claude.use ? await window.claude.use('room') : null; } catch (e) { room = null; }
@@ -459,28 +459,21 @@ async function initRoom() {
   } catch (e) { ROOM = null; return; }
   setInterval(() => {
     if (!ROOM || !started) return;
-    const st = { x: Math.round(P.x * 10) / 10, z: Math.round(P.z * 10) / 10, y: Math.round(P.y * 10) / 10, h: Math.round(P.h * 100) / 100, m: INSIDE ? 8 : P.rail && P.rail.on === 'train' ? 13 : P.tow ? P.tow.K.m : P.fly ? 5 : P.mode === 'land' ? (LAND[P.land] ? LAND[P.land].m : 0) : CRAFTS.indexOf(P.craft) + 1, d: P.diving ? 1 : 0, n: S.name, c: S.color, l: S.look | 0, e: P.emote, et: P.emoteT, j: P.jumpStamp || 0, u: P.useStamp || 0, uk: P.use || 0, q: gearCodes() }; if (INSIDE) { st.i = INSIDE.id; st.ix = Math.round(INSIDE.x * 10) / 10; st.iz = Math.round(INSIDE.z * 10) / 10; }
+    const st = { x: Math.round(P.x * 10) / 10, z: Math.round(P.z * 10) / 10, y: Math.round(P.y * 10) / 10, h: Math.round(P.h * 100) / 100, m: INSIDE ? 8 : P.rail && P.rail.on === 'train' ? 13 : P.tow ? P.tow.K.m : P.fly ? 5 : P.mode === 'land' ? (LAND[P.land] ? LAND[P.land].m : 0) : CRAFTS.indexOf(P.craft) + 1, d: P.diving ? 1 : 0, n: S.name, c: S.color, a: avEnc(AV(S.av || S.look)), e: P.emote, et: P.emoteT, j: P.jumpStamp || 0, u: P.useStamp || 0, uk: P.use || 0, q: gearCodes() }; if (INSIDE) { st.i = INSIDE.id; st.ix = Math.round(INSIDE.x * 10) / 10; st.iz = Math.round(INSIDE.z * 10) / 10; }
     if (P.rail && P.rail.on === 'train') { st.i = P.rail.dir * 100 + P.rail.k; st.ix = Math.round(P.rail.a * 10) / 10; st.iz = Math.round(P.rail.lat * 10) / 10; } const js = JSON.stringify(st); if (js === lastSent) return; lastSent = js; ROOM.presence(st).catch(() => {});
   }, 150);
 }
 
 /* ---------------- title + boot ---------------- */
-function refreshTitle() {
-  lookRow();
-  $('#nick').textContent = nickOf(S.name); const sw = $('#swatches'); sw.textContent = '';
-  DATA.shirts.forEach((c, i) => sw.append(el('button', { style: 'background:#' + c.toString(16).padStart(6, '0'), 'aria-label': 'Shirt colour ' + (i + 1), 'aria-pressed': String(i === S.color), on: { click: () => { S.color = i; rebuildMe(); refreshTitle(); } } })));
-}
-function lookRow() {      // pick your islander
-  const row = $('#looks'); row.textContent = ''; const css = (c) => '#' + c.toString(16).padStart(6, '0');
-  LOOKS.forEach((L, i) => row.append(el('button', { style: `background:radial-gradient(circle at 50% 66%,${css(L.skin)} 0 44%,${css(L.hair)} 46% 100%)`, 'aria-label': 'Islander ' + (i + 1), 'aria-pressed': String(i === (S.look | 0)), on: { click: () => { S.look = i; rebuildMe(); lookRow(); } } })));
-}
-function rebuildMe() { if (me) me.removeFromParent(); me = makeIslander(S.color, S.look); me.position.set(P.x - OX, P.y, P.z - OZ); me.rotation.order = 'YXZ'; me.rotation.y = -P.h; poseIslander(me, P.mode, P.craft, false, 0, 0); }
-$('#reroll').addEventListener('click', () => { S.name = [Math.floor(Math.random() * 12), Math.floor(Math.random() * 12)]; refreshTitle(); });
-$('#go').addEventListener('click', () => {
-  initAudio(); started = true; $('#title').hidden = true; $('#hud').hidden = false; cam.dist = 7.5; cam.pitch = .18; cam.yaw = P.h; cam.lastDrag = -10; save();
+function refreshTitle() { $('#nick').textContent = nickOf(S.name); $('#change').hidden = !S.av; }
+function rebuildMe() { dropIslander(me); me = makeIslander(S.color, S.av || S.look); me.position.set(P.x - OX, P.y, P.z - OZ); me.rotation.order = 'YXZ'; me.rotation.y = -P.h; poseIslander(me, P.mode, P.craft, false, 0, 0); }
+$('#change').addEventListener('click', () => openMaker('title'));
+$('#go').addEventListener('click', () => { if (S.av) startGame(); else openMaker('start'); });      // the first time, you make your islander before setting off
+function startGame() {
+  if (started) return; initAudio(); started = true; $('#title').hidden = true; $('#hud').hidden = false; cam.dist = 7.5; cam.pitch = .18; cam.yaw = P.h; cam.lastDrag = -10; save();
   $('#sndw').style.display = S.muted ? 'none' : ''; setCraft(P.craft, true);
   toast('Haisai, ' + nickOf(S.name) + '!', 'Pink signs are places to eat: walk up to the door to go in. Tap any sign for its address and phone number.'); learn('mensore');
-});
+}
 
 let lastFrame = performance.now(), frameCount = 0, fpsT = 0, fpsN = 0, pxr = renderer.getPixelRatio();
 const PXR_MAX = pxr;
@@ -490,6 +483,7 @@ function frame(now) {
   if (moodAuto) moodT = (moodT + dt / 170) % 3;
   fpsT += (now - (frame.prev || now)) / 1000; frame.prev = now; fpsN++;
   if (fpsT > 2.5) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (started && !document.hidden) { if (fps < 27 && pxr > .7) { pxr = Math.max(.7, pxr * .85); renderer.setPixelRatio(pxr); resize(); } else if (fps > 56 && pxr < PXR_MAX) { pxr = Math.min(PXR_MAX, pxr * 1.1); renderer.setPixelRatio(pxr); resize(); } } }
+  if (MK.on) { makerFrame(dt); return; }
   if (started) updatePlayer(dt); else { me.position.set(P.x - OX, P.y, P.z - OZ); }
   if (Math.abs(P.x - OX) > 9000 || Math.abs(P.z - OZ) > 9000) rebase(P.x, P.z);
   planChunks(P.x, P.z); pumpChunks(MOBILE ? 5 : 7); if (instDirty) rebuildInstances();
@@ -513,7 +507,7 @@ async function boot(data) {
   initPlaces();
   const start = PLACES.find((p) => p.id === 'chatan') || PLACES[0];
   const sp = Array.isArray(S.pos) && isFinite(S.pos[0]) && isFinite(S.pos[1]) ? S.pos : [start.x, start.z];
-  P.craft = CRAFT_INFO[S.craft] ? S.craft : 'jetski'; me = makeIslander(S.color, S.look); me.rotation.order = 'YXZ';
+  P.craft = CRAFT_INFO[S.craft] ? S.craft : 'jetski'; await loadBody(); me = makeIslander(S.color, S.av || S.look); me.rotation.order = 'YXZ';
   setPos(sp[0], sp[1]); P.h = Math.atan2(start.cx - start.x, -(start.cz - start.z)); cam.yaw = P.h + 2.4; rebuildMe();
   applyMood(false); requestAnimationFrame(frame);
   const go = $('#go'); go.disabled = false; go.textContent = 'Haisai! Dive in';

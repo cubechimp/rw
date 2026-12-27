@@ -141,6 +141,20 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 
 @media (min-width:900px){#title{place-items:center start;padding-left:3vw}}
 
+/* ---- islander maker ---- */
+#maker{position:fixed;inset:0;display:grid;grid-template-columns:1fr min(480px,48vw);z-index:30} #maker[hidden]{display:none}
+#mkView{touch-action:none;cursor:grab} #mkView:active{cursor:grabbing}
+#mkPanel{margin:14px 14px 14px 0;border-radius:22px;padding:14px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.mkHead{display:flex;gap:8px} .mkHead button{font:inherit;min-height:42px;border-radius:12px;border:2px solid #9fb4cc;background:#fff;color:var(--ink);padding:4px 14px;cursor:pointer} #mkName{flex:1;display:flex;justify-content:space-between;align-items:center;font-size:17px;min-width:0} #mkName b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #mkRand{font-size:13px;font-weight:800}
+#mkTabs button{min-height:38px} #mkBody{flex:1;overflow:auto;min-height:0;padding:2px 4px 8px;overscroll-behavior:contain}
+#mkBody h3{font-size:13px;margin:12px 0 6px;color:var(--ink)} .mkGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}
+.mkOpt{font:inherit;font-size:11px;font-weight:700;padding:4px 2px 6px;border-radius:12px;border:2px solid #c9d6e4;background:#fff;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:46px;justify-content:center} .mkOpt canvas{width:62px;height:62px;border-radius:8px;display:block}
+.mkOpt[aria-pressed=true],.mkCol[aria-pressed=true]{border-color:#1f6fd6;box-shadow:0 0 0 2px #1f6fd6} .mkCols{display:flex;flex-wrap:wrap;gap:9px;padding:2px}
+.mkCol{width:40px;height:40px;border-radius:50%;border:3px solid #fff;outline:1px solid #b5c4d6;cursor:pointer;padding:0} #mkDone{margin-top:8px;flex:none}
+body.gba #mkPanel,body.gba .mkOpt,body.gba .mkHead button{border-radius:6px}
+@media (max-width:760px) and (orientation:portrait){#maker{grid-template-columns:1fr;grid-template-rows:40fr 60fr} #mkPanel{margin:0 8px 8px;padding:10px}}
+@media (max-height:480px){#mkPanel{margin:6px 6px 6px 0;padding:8px} .mkHead button{min-height:36px} #mkDone{padding:6px;font-size:15px}}
+
 /* ---- modal ---- */
 #modal{position:fixed;inset:0;display:grid;place-items:center;padding:14px;background:rgba(8,30,90,.35)}
 .sheet{position:relative;width:min(560px,100%);max-height:100%;overflow:auto;border-radius:24px;padding:18px 18px 16px;
@@ -270,13 +284,22 @@ body.gba #fade{background:#5890d8;font-family:var(--display)}
     <h1 class="logo">Ryukyu World</h1>
     <div class="logo-jp">琉球ワールド</div>
     <p class="tag">All of Okinawa at true scale. Ride the lagoon, eat island food, collect stamps, say <b>haisai</b>.</p>
-    <div class="namerow"><span id="nick">…</span><button class="bubble sm" id="reroll" aria-label="New island name" title="New island name"><span>🎲</span></button></div>
-    <div class="swatches" id="looks" role="group" aria-label="Islander"></div>
-    <div class="swatches" id="swatches" role="group" aria-label="Shirt colour"></div>
+    <div class="namerow" hidden><span id="nick">…</span></div>
     <div><button class="glass pill" id="style" style="margin-bottom:12px">Menu style: Pixel</button></div>
     <button class="go" id="go" disabled>Loading the islands…</button>
+    <div><button class="glass pill" id="change" hidden style="margin-top:10px">Change my islander</button></div>
     <p class="fine">Move: stick or WASD · Look: drag · Boost: Shift · Hop: Space · Action: E · Bicycle: B · Seaplane: F<br>
       Naha buildings and roads: 3D都市モデル Project PLATEAU（国土交通省）. Other buildings, roads and places: © OpenStreetMap contributors, Overture Maps Foundation. Roof colours and greenery: 地理院タイル（シームレス空中写真）国土地理院を加工して作成. Coastline: 国土数値情報（行政区域データ）国土交通省. Outside Naha, hills and towns are stylized, not surveyed.</p>
+  </div>
+</div>
+
+<div id="maker" hidden role="dialog" aria-label="Make your islander">
+  <div id="mkView" aria-hidden="true"></div>
+  <div id="mkPanel" class="glass">
+    <div class="mkHead"><button id="mkName" title="New island name" aria-label="New island name"><b></b><span>🎲</span></button><button id="mkRand">Surprise me</button></div>
+    <div class="tabs" id="mkTabs" role="tablist"></div>
+    <div id="mkBody"></div>
+    <button class="go" id="mkDone">Start playing</button>
   </div>
 </div>
 
@@ -307,6 +330,7 @@ body.gba #fade{background:#5890d8;font-family:var(--display)}
 <script src="grass.js"></script>
 <script src="bag.js"></script>
 <script src="arcade.js"></script>
+<script src="maker.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>
