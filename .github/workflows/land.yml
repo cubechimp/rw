@@ -1,0 +1,28 @@
+name: Land cover and shops
+
+on:
+  push:
+    branches: [main]
+    paths: ['pipeline/land.py', '.github/workflows/land.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install osmium numpy pillow && curl -fsSL -o region.pbf https://download.geofabrik.de/asia/japan/kyushu-latest.osm.pbf && ls -la region.pbf
+      - run: mkdir -p out && python3 pipeline/land.py site/world.json region.pbf out 2>&1 | tee out/log.txt
+      - name: Keep the result on its own branch
+        run: |
+          cd out
+          git init -q -b land-data
+          git config user.name "ryukyu-world build"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Land cover and shops"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" land-data
