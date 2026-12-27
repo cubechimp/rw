@@ -1,0 +1,28 @@
+name: Building detail
+
+on:
+  push:
+    branches: [main]
+    paths: ['pipeline/bldg.py', '.github/workflows/bldg.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install osmium numpy pillow && curl -fsSL -o region.pbf https://download.geofabrik.de/asia/japan/kyushu-latest.osm.pbf && ls -la region.pbf
+      - run: mkdir -p out && python3 pipeline/bldg.py site/world.json region.pbf out 2>&1 | tee out/log.txt
+      - name: Keep the result on its own branch
+        run: |
+          cd out
+          git init -q -b bldg-data
+          git config user.name "ryukyu-world build"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Building detail"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" bldg-data
