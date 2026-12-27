@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: pip install osmium numpy pillow && curl -fsSL -o region.pbf https://download.geofabrik.de/asia/japan/kyushu-latest.osm.pbf && ls -la region.pbf
+      - run: pip install osmium numpy pillow && curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors -o region.pbf https://download.geofabrik.de/asia/japan/kyushu-latest.osm.pbf && ls -la region.pbf
       - run: mkdir -p out && python3 pipeline/dem.py site/world.json region.pbf out 2>&1 | tee out/log.txt
       - name: Keep the result on its own branch
         run: |
