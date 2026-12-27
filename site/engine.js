@@ -134,9 +134,9 @@ function heightFrom(x, z, sd) {
   const d = -sd, lag = -0.04 - Math.min(d, SDR) * 0.016 - vnoise(x / 31, z / 31) * 0.7 * smooth(20, 120, d);
   return lerp(-26, lag, smooth(0.08, 0.36, rS));
 }
-function heightAt(x, z) { return heightFrom(x, z, sdAt(x, z)); }
+function heightAt(x, z) { return padAt(x, z, heightFrom(x, z, sdAt(x, z))); }
 let lastSd = 0;
-function heightAtSd(x, z) { lastSd = sdAt(x, z); return heightFrom(x, z, lastSd); }
+function heightAtSd(x, z) { lastSd = sdAt(x, z); return padAt(x, z, heightFrom(x, z, lastSd)); }
 
 let cityC = [];
 function cityDens(x, z) {
@@ -577,7 +577,8 @@ function gridMesh(x0, z0, size, H, col, mat, town, mix, NS_) {
   const mesh = new T.Mesh(g, mat); mesh.position.set(x0 - OX, 0, z0 - OZ); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); scene.add(mesh);
   return mesh;
 }
-function groundAt(x, z) {      // the ground as it is drawn nearby (a 16 m grid of triangles), so wheels and doorsteps sit on it instead of sinking in
+function groundAt(x, z) { return MARKS.pads.length ? markFloor(x, z, terrainAt(x, z)) : terrainAt(x, z); }
+function terrainAt(x, z) {      // the ground as it is drawn nearby (a 16 m grid of triangles), so wheels and doorsteps sit on it instead of sinking in
   const cx = Math.floor(x / CS), cz = Math.floor(z / CS), ch = nearChunks.get(cx + ',' + cz); if (!ch || !ch.H) return heightAt(x, z);
   const NS = ch.n, st = CS / NS, m = NS + 3, fx = (x - cx * CS) / st, fz = (z - cz * CS) / st, i = Math.min(NS - 1, Math.floor(fx)), j = Math.min(NS - 1, Math.floor(fz)), u = fx - i, v = fz - j, q = (j + 1) * m + i + 1, H = ch.H;
   return u + v <= 1 ? H[q] + (H[q + 1] - H[q]) * u + (H[q + m] - H[q]) * v : H[q + m + 1] + (H[q + m] - H[q + m + 1]) * (1 - u) + (H[q + 1] - H[q + m + 1]) * (1 - v);
@@ -588,7 +589,7 @@ function buildNear(cx, cz) {
   const H = new Float32Array(m * m), SD = new Float32Array(m * m); let any = false;
   const realB = nahaHasReal(cx, cz, true), realT = nahaHasReal(cx, cz, false);      // real buildings / real roads exist here: no generated ones
   for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
-    const x = x0 + (i - 1) * st, z = z0 + (j - 1) * st, sd = sdFrom(segs, x, z), h = heightFrom(x, z, sd);
+    const x = x0 + (i - 1) * st, z = z0 + (j - 1) * st, sd = sdFrom(segs, x, z), h = padAt(x, z, heightFrom(x, z, sd));
     H[j * m + i] = h; SD[j * m + i] = sd; if (h > -15) any = true;
   }
   const ch = { mesh: null, inst: { palm: [], tree: [], house: [], tower: [], orb: [] }, tint: { palm: [], tree: [], house: [], tower: [], orb: [] }, orbs: [], n: NS, H, SD };
@@ -639,7 +640,7 @@ function buildNear(cx, cz) {
       if (r < .028) { const id = gx + '_' + gz; ch.orbs.push({ id, x, z, c: Math.floor(r2 * 5) }); }
       continue;
     }
-    if (sd < 9 || h < .9) continue;
+    if (sd < 9 || h < .9 || markClears(x, z) || onField(x, z)) continue;
     demAt(x, z); if (demW > .55) continue;
     const slope = Math.abs(bil(H, Math.min(NS, fx + .5), fz) - bil(H, Math.max(0, fx - .5), fz)) / st + Math.abs(bil(H, fx, Math.min(NS, fz + .5)) - bil(H, fx, Math.max(0, fz - .5))) / st;
     const dens = cityDens(x, z), tw = cityTow;
@@ -659,7 +660,7 @@ function buildNear(cx, cz) {
 }
 function buildFar(cx, cz) {
   const x0 = cx * FS, z0 = cz * FS, st = FS / NS, m = NS + 3, w = NS + 1, H = new Float32Array(m * m); let any = false;
-  for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const x = x0 + (i - 1) * st, z = z0 + (j - 1) * st; sampleR(x, z); let h = rHh; if (h > 0 && DEMR) { const rh = demAt(x, z); if (demW > 0) h = lerp(h, rh + 1.5, demW); } H[j * m + i] = h; if (h > -1) any = true; }
+  for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const x = x0 + (i - 1) * st, z = z0 + (j - 1) * st; sampleR(x, z); let h = rHh; if (h > 0 && DEMR) { const rh = demAt(x, z); if (demW > 0) h = lerp(h, rh + 1.5, demW); } if (h > 0) h = padAt(x, z, h); H[j * m + i] = h; if (h > -1) any = true; }
   if (!any) return { mesh: null };
   const col = new Float32Array(w * w * 3);
   for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {

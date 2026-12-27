@@ -71,7 +71,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') doAction(); if (e.code === 'KeyM') { miniPin = !miniPin; miniSync(); } if (e.code === 'KeyP') openBag(1); if (e.code === 'KeyI') openBag(); if (e.code === 'KeyQ') useItem(); if (e.code === 'KeyT') toggleEmotes(); if (e.code === 'Space') { e.preventDefault(); jump(); }
   if (INSIDE || P.tow) return;
   if (e.code === 'KeyF') toggleFly();
-  if (P.mode === 'land' && !P.fly) { if (e.code === 'KeyB' || e.code === 'Digit1') setLand('bike'); if (e.code === 'KeyK' || e.code === 'Digit2') setLand('kart'); if (e.code === 'KeyC' || e.code === 'Digit3') setLand('kei'); }
+  if (P.mode === 'land' && !P.fly) { if (e.code === 'KeyB' || e.code === 'Digit1') setLand('bike'); if (e.code === 'KeyC' || e.code === 'Digit2') setLand('kei'); }
   else if (!P.fly) { if (e.code === 'Digit1') setCraft('jetski'); if (e.code === 'Digit2') setCraft('sabani'); if (e.code === 'Digit3') setCraft('sup'); }
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -142,7 +142,7 @@ function sayEmote(i) {
   if (!(i >= 0 && i < EMOTES.length)) return; P.emote = i; P.emoteT = Date.now(); P.emoteAt = tNow; if (myBubble) myBubble.removeFromParent();
   myBubble = textSprite([EMOTES[i]], { w: 384, h: 110, stroke: '#ff4fa3' }); myBubbleT = 4; (INSIDE ? inScene : scene).add(myBubble); if (EMOTE_WORD[i]) learn(EMOTE_WORD[i]); if (i === 7 && AC) [0, 2, 4, 5, 4, 2, 3, 5, 4, 2, 0].forEach((n, k) => pluck(n, .4, AC.currentTime + .3 + k * .45)); else pluck((11 - i) % 6, .3);
 }
-function canHop() { return P.rail ? P.rail.on === 'train' && started : started && !chill && !INSIDE && !P.fly && !P.diving && !P.tow && (P.mode === 'land' ? P.land !== 'kei' : P.craft === 'jetski'); }      // on foot, bicycle, go-kart and jet ski; not the kei car
+function canHop() { return P.rail ? P.rail.on === 'train' && started : started && !chill && !INSIDE && !P.fly && !P.diving && !P.tow && (P.mode === 'land' ? P.land !== 'kei' : P.craft === 'jetski'); }      // on foot, bicycle and jet ski; not the kei car
 function jump() {      // every jump is a full 360: a pirouette on foot, a spin on the ride
   if (P.rail) { if (canHop()) P.rail.out = !P.rail.out; return; }
   if (!canHop() || modalOpen || P.air) return; const foot = P.mode === 'land' && !LAND[P.land], v = (foot ? 7.2 : 8.5) * PS;
@@ -204,6 +204,8 @@ let sprayT = 0;
 function breakerSpray(dt) {      // spindrift off the lips near you
   if (INSIDE || P.fly && P.y > 90) return; sprayT += dt * 26; while (sprayT > 1) { sprayT--; const a = Math.random() * 6.28, r = 6 + Math.random() * 60, x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r, B = breakAt(x, z, tNow); if (B.A < 1 || B.u < -.4 || B.u > .3) continue; const k = breakAt(x, z, tNow, true); emit(x - OX, B.h + .5, z - OZ, k.x * 3 + (Math.random() - .5) * 2, 1.5 + Math.random() * 2.6, k.z * 3 + (Math.random() - .5) * 2, 1 + Math.random() * 1.6, 1); }
 }
+const gmove = (x, z) => started && !chill && (x !== P.x || z !== P.z || tNow - SOLID.t > .5);
+function bumpSfx(v) { if (!AC || S.muted) return; const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(150, AC.currentTime); o.frequency.exponentialRampToValueAtTime(48, AC.currentTime + .16); g.gain.setValueAtTime(.22 * v, AC.currentTime); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + .2); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + .22); }
 function updatePlayer(dt) {
   let ix = inp.jx, iy = inp.jy;
   if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1; if (keys.KeyW || keys.ArrowUp) iy += 1; if (keys.KeyS || keys.ArrowDown) iy -= 1;
@@ -228,8 +230,12 @@ function updatePlayer(dt) {
   let nx = P.x + Math.sin(P.h) * P.speed * dt, nz = P.z - Math.cos(P.h) * P.speed * dt;
   if (sea && P.craft === 'sup' && !P.diving && !P.air) [nx, nz] = surfStep(dt, nx, nz, mag, iy); else P.surf = null;
   nx = clamp(nx, -498000, 365000); nz = clamp(nz, -190000, 242000);
-  if (!P.diving && nahaBlocked(nx, nz, P.y + .5) && !nahaBlocked(P.x, P.z, P.y + .5)) {      // buildings are solid: slide along the wall
-    if (!nahaBlocked(nx, P.z, P.y + .5)) nz = P.z; else if (!nahaBlocked(P.x, nz, P.y + .5)) nx = P.x; else { nx = P.x; nz = P.z; }
+  if (!sea && !P.diving && gmove(nx, nz)) {      // trees, poles, benches, parked cars: solid too
+    [nx, nz] = solidMove(P.x, P.z, nx, nz, ride ? (P.land === 'kei' ? .95 : .42) : .30, P.y);
+    if (_so.hit) { const into = -(Math.sin(P.h) * _so.hx - Math.cos(P.h) * _so.hz); if (into > .35) { if (ride && P.speed * into > 7 && tNow - (P.bumpT || 0) > .4) { P.bumpT = tNow; bumpSfx(Math.min(1, P.speed / 24)); } P.speed *= ride ? Math.max(0, 1 - into * Math.min(1, dt * 14)) : Math.max(0, 1 - into * dt * 9); } }
+  }
+  if (!P.diving && nahaBlocked(nx, nz, P.y + .5, 1) && !nahaBlocked(P.x, P.z, P.y + .5, 1)) {      // buildings are solid: slide along the wall
+    if (!nahaBlocked(nx, P.z, P.y + .5, 1)) nz = P.z; else if (!nahaBlocked(P.x, nz, P.y + .5, 1)) nx = P.x; else { nx = P.x; nz = P.z; }
     P.speed *= Math.max(0, 1 - dt * 5);
   }
   let gh = groundAt(nx, nz);
@@ -265,7 +271,7 @@ function updatePlayer(dt) {
     P.pitch = lerp(P.pitch || 0, P.air ? 0 : clamp(Math.atan2(sl, 2.4 * PS), -.5, .5), dt * 8); me.rotation.x = P.pitch; me.rotation.z = onRide === 'bike' ? -(P.lean || 0) : (P.lean || 0) * .3;
   }
   poseIslander(me, chill ? 'sit' : P.mode, P.craft, P.diving, tNow, P.speed / PS, poseOpt({ dt, ride: onRide, surf: P.surf, lean: P.surf ? P.surf.lean : 0, air: P.air, lift: P.jy, spin: P.air && P.spin ? clamp(P.airT / P.airDur, 0, 1) : 0 }));
-  if (engineGain) { const car = onRide === 'kart' || onRide === 'kei', on = ((P.mode === 'sea' && P.craft === 'jetski' && !P.diving) || (car && P.speed > .5)) && !S.muted; engineGain.gain.value = lerp(engineGain.gain.value, on ? .012 + Math.min(.05, P.speed * .0018) : 0, .1); engineOsc.frequency.value = (P.mode === 'land' && P.land === 'kei' ? 38 : 46) + P.speed / PS * (P.mode === 'land' && P.land === 'kei' ? 2 : 3.2); }
+  if (engineGain) { const car = onRide === 'kei', on = ((P.mode === 'sea' && P.craft === 'jetski' && !P.diving) || (car && P.speed > .5)) && !S.muted; engineGain.gain.value = lerp(engineGain.gain.value, on ? .012 + Math.min(.05, P.speed * .0018) : 0, .1); engineOsc.frequency.value = (P.mode === 'land' && P.land === 'kei' ? 38 : 46) + P.speed / PS * (P.mode === 'land' && P.land === 'kei' ? 2 : 3.2); }
   collectFloats();
   // sea life
   if (P.diving) {
@@ -287,6 +293,7 @@ function updateCamera(dt) {
   const dist = P.diving ? Math.min(cam.dist, 5.5) * PS : P.fly ? (cam.dist + 9) * PS + P.speed * .05 : cam.dist * PS + (started ? P.speed * .13 : 0), pitch = P.diving ? Math.min(cam.pitch, .12) : cam.pitch;
   const tx = P.x - OX, ty = P.y + (P.diving ? .4 : 2.1) * PS, tz = P.z - OZ, cp = Math.cos(pitch);
   let cx = tx - Math.sin(cam.yaw) * dist * cp, cz = tz + Math.cos(cam.yaw) * dist * cp, cy = ty + dist * Math.sin(pitch) + .4;
+  if (MARKS.solids.length && started && !P.fly && !P.diving) { const f = markSight(P.x, ty, P.z, cx + OX, cy, cz + OZ); cam.clear = f < (cam.clear || 1) ? f : lerp(cam.clear || 1, f, Math.min(1, dt * 4)); cx = lerp(tx, cx, cam.clear); cy = lerp(ty, cy, cam.clear); cz = lerp(tz, cz, cam.clear); const hid = cam.clear * dist < 1.5; if (hid !== !!cam.hid) { cam.hid = hid; me.visible = !hid; } } else if (cam.hid) { cam.hid = false; me.visible = true; }
   const g = groundAt(cx + OX, cz + OZ);
   if (P.diving) cy = Math.min(Math.max(cy, g + .5), -.45); else cy = Math.max(cy, Math.max(g, 0) + 1.1);
   camera.position.set(cx, cy, cz); camera.lookAt(tx, ty, tz);
@@ -296,13 +303,13 @@ function updateCamera(dt) {
 /* ---------------- world placement ---------------- */
 function rebase(x, z) {
   OX = Math.round(x / 4096) * 4096; OZ = Math.round(z / 4096) * 4096; clearChunks(); lastCK = ''; syncPlaces(); updateShore(x, z, true); shoreRectSync();
-  planChunks(x, z); pumpChunks(1e9); rebuildInstances(); syncNaha();
+  planChunks(x, z); pumpChunks(1e9); rebuildInstances(); syncNaha(); syncMarks();
   for (let i = 0; i < PN; i++) pLife[i] = 0;
 }
 function setPos(x, z) { if (INSIDE) { INSIDE = null; scene.add(me); me.scale.setScalar(PS); } P.tow = null; P.rail = null; P.surf = null; towHide(); P.fly = false; P.landing = false; $('#bFly').classList.remove('sel'); P.x = x; P.z = z; P.speed = 0; P.diving = false; P.air = false; P.jy = 0; turtle.visible = false; const h = heightAt(x, z); P.gh = h; P.mode = h > .3 ? 'land' : 'sea'; P.y = Math.max(h, 0); rebase(x, z); }
-function travelTo(x, z, label) {
+function travelTo(x, z, label, look) {      // look: something to face on arrival
   closeModal(); const f = $('#fade'); f.textContent = label; f.classList.add('on');
-  setTimeout(() => { setPos(x, z); cam.yaw = P.h; save(); setTimeout(() => f.classList.remove('on'), 150); }, 520);
+  setTimeout(() => { setPos(x, z); if (look) { P.h = Math.atan2(look.x - x, -(look.z - z)); MARKS.nudge = tNow + 9; } cam.yaw = P.h; save(); setTimeout(() => f.classList.remove('on'), 150); }, 520);
 }
 
 /* ---------------- modals ---------------- */
@@ -355,7 +362,7 @@ function passportBody(tab) {      // stamps, food, words and sea life: shown und
 let hudT = 0, curMuni = '';
 const mini = $('#mini'), mc = mini.getContext('2d');
 function updateHud(dt) {
-  hudT -= dt; const a = currentAction(), ab = $('#act'); ab.hidden = !a; if (a && ab.textContent !== a.label) ab.textContent = a.label; syncRideButtons(); const hb = $('#bJump'), ch = canHop(); if (hb.hidden === ch) hb.hidden = !ch; const jl = P.rail ? P.rail.out ? 'Inside' : 'Outside' : P.mode === 'land' && !LAND[P.land] ? 'Jump' : 'Spin'; if (hb.firstChild.textContent !== jl) hb.firstChild.textContent = jl;
+  hudT -= dt; const a = currentAction(), ab = $('#act'); ab.hidden = !a; if (a && ab.textContent !== a.label) ab.textContent = a.label; syncRideButtons(); const hb = $('#bJump'), ch = canHop(); if (hb.hidden === ch) hb.hidden = !ch; const jl = P.rail ? P.rail.out ? 'Inside' : 'Outside' : P.mode === 'land' && !LAND[P.land] ? 'Jump' : 'Spin'; if (!P.tow) { const bl = P.mode === 'land' && !LAND[P.land] && !P.fly ? 'Run' : 'Boost', bs = $('#bBoost').firstChild; if (bs.textContent !== bl) { bs.textContent = bl; bs.parentNode.setAttribute('aria-label', bl); } } if (hb.firstChild.textContent !== jl) hb.firstChild.textContent = jl;
   if (hudT > 0) return; hudT = .25; P.shore = !INSIDE && !P.fly && !P.tow && atShore();
   let code = ''; for (const r of muniRings) { if (P.x < r.bb[0] || P.x > r.bb[2] || P.z < r.bb[1] || P.z > r.bb[3]) continue; if (inRing(r, P.x, P.z)) { code = r.code; break; } }
   const loc = $('#loc'), m = DATA.muni[code];
@@ -374,6 +381,7 @@ let miniPin = false, miniHover = false, miniX = 0, miniZ = 0, miniSel = null, mi
 const miniBox = $('#miniBox'), miniZoom = $('#miniZoom'), miniCard = $('#miniCard');
 const miniV = () => S.mapZ === undefined ? 67 : clamp(+S.mapZ || 0, 0, 100);
 function miniRadius(big) { const R = 260000 * Math.pow(400 / 260000, miniV() / 100); return big ? R : Math.min(R, 20000); }      // the whole prefecture zoomed right out, 400 m right in
+const MINI_GAP = 25, PIN_ICON = { beach: '🏖️', rail: '🚝', air: '✈️', sight: '📍' };
 function drawMini() {
   const S2 = mini.width, big = S2 > 300, R = miniRadius(big), k = S2 / 2 / R, CX = P.x + (big ? miniX : 0), CZ = P.z + (big ? miniZ : 0), sx = (x) => (x - CX) * k + S2 / 2, sy = (z) => (z - CZ) * k + S2 / 2;
   mc.fillStyle = '#1b8fee'; mc.fillRect(0, 0, S2, S2); mc.beginPath();
@@ -381,10 +389,19 @@ function drawMini() {
   mc.lineWidth = R > 60000 ? 4 : 9; mc.strokeStyle = 'rgba(110,245,225,.6)'; mc.lineJoin = 'round'; mc.stroke(); mc.fillStyle = '#8fe01f'; mc.fill(); mc.lineWidth = 1.5; mc.strokeStyle = '#fff6d8'; mc.stroke();
   miniHits = [];
   for (const p of PLACES) { if (Math.abs(p.x - CX) > R || Math.abs(p.z - CZ) > R) continue; miniHits.push({ x: sx(p.x), y: sy(p.z), p }); }
+  if (big && R < 60000 || !big && R < 3000) {      // beaches, stations, airports and sights: small marks that give way to each other until there is room
+    const near = MINI_GAP, taken = miniHits.slice(); for (const p of MARKS.pins) {
+      if (Math.abs(p.x - CX) > R || Math.abs(p.z - CZ) > R || p.kind === 'rail' && R > 9000) continue; const q = { x: sx(p.x), y: sy(p.z), p }, on = miniSel && miniSel.p === p; if (!on && taken.some((o) => Math.abs(o.x - q.x) < near && Math.abs(o.y - q.y) < near)) continue; taken.push(q); miniHits.push(q);
+    }
+  }
   for (const [id, r] of remotes) { if (Math.abs(r.x - CX) > R || Math.abs(r.z - CZ) > R) continue; miniHits.push({ x: sx(r.x), y: sy(r.z), peer: id }); }
   const isSel = (q) => miniSel && (q.p ? miniSel.p === q.p : miniSel.peer === q.peer), far = R > 60000 ? .72 : 1;
   miniHits.sort((a, b) => isSel(a) - isSel(b));      // the picked one goes on top
   for (const q of miniHits) {
+    if (q.p && q.p.pin) {
+      if (!big) { mc.beginPath(); mc.arc(q.x, q.y, 3, 0, 6.3); mc.fillStyle = '#fff'; mc.fill(); mc.lineWidth = 1.5; mc.strokeStyle = '#0b3f9e'; mc.stroke(); continue; }
+      const on = isSel(q); mc.beginPath(); mc.arc(q.x, q.y, on ? 17 : 12.5, 0, 6.3); mc.fillStyle = on ? '#ffd23c' : '#fff'; mc.fill(); mc.lineWidth = 2.5; mc.strokeStyle = '#0b3f9e'; mc.stroke(); mc.font = (on ? 21 : 15) + 'px sans-serif'; mc.textAlign = 'center'; mc.textBaseline = 'middle'; mc.fillStyle = '#0b3f9e'; mc.fillText(PIN_ICON[q.p.kind], q.x, q.y + 1); continue;
+    }
     const on = big && isSel(q), r = (big ? 13 * far : 6) * (on ? 1.35 : 1); mc.beginPath(); mc.arc(q.x, q.y, r, 0, 6.3); mc.fillStyle = on ? '#ffd23c' : q.peer ? '#eaff7a' : S.stamps[q.p.id] ? '#19c8ff' : '#ff4fa3'; mc.fill(); mc.lineWidth = big ? 4 * far : 2; mc.strokeStyle = q.peer ? '#2c9a14' : '#fff'; mc.stroke();
   }
   if (big) {      // room for names, a scale bar and a north mark
@@ -392,7 +409,7 @@ function drawMini() {
     let bar = 100; for (const m of [200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000]) if (m * k < S2 * .3) bar = m;
     const bw = bar * k, bx = S2 / 2 - bw / 2, by = S2 - 24, lab = bar >= 1000 ? bar / 1000 + ' km' : bar + ' m', used = [[S2 / 2 - 80, by - 36, S2 / 2 + 80, S2], [0, 0, 44, 40]];
     const ink = (t, x, y) => { mc.lineWidth = 5; mc.strokeStyle = 'rgba(255,255,255,.92)'; mc.strokeText(t, x, y); mc.fillStyle = '#0b3f9e'; mc.fillText(t, x, y); };
-    const order = miniHits.filter((q) => q.p).sort((a, b) => isSel(b) - isSel(a) || Math.hypot(a.x - S2 / 2, a.y - S2 / 2) - Math.hypot(b.x - S2 / 2, b.y - S2 / 2));
+    const order = miniHits.filter((q) => q.p).sort((a, b) => isSel(b) - isSel(a) || (a.p.pin || 0) - (b.p.pin || 0) || Math.hypot(a.x - S2 / 2, a.y - S2 / 2) - Math.hypot(b.x - S2 / 2, b.y - S2 / 2));
     for (const q of order) {      // names that would sit on another name are left out until you zoom in
       const t = q.p.en.length > 24 ? q.p.en.slice(0, 23) + '…' : q.p.en, w = mc.measureText(t).width / 2 + 5, x = clamp(q.x, w, S2 - w), below = q.y < 44, y = below ? q.y + 40 : q.y - 15, box = [x - w, y - 24, x + w, y + 2];
       if (used.some((o) => o[0] < box[2] && o[2] > box[0] && o[1] < box[3] && o[3] > box[1])) continue; used.push(box); ink(t, x, y);
@@ -407,8 +424,8 @@ function miniPick(q) {      // the card under the map
   if (q) {
     const r = q.peer ? remotes.get(q.peer) : null, t = q.p || r; if (!t) { miniSel = null; miniCard.hidden = true; return; }
     const shut = () => { miniPin = miniHover = false; miniSync(); }, d = fmtDist(Math.hypot(t.x - P.x, t.z - P.z)) + ' away', off = r ? 6 : 0;
-    miniCard.append(el('b', null, r ? r.name : t.en + ' ' + t.jp), el('small', null, r ? d : d + (S.stamps[t.id] ? ' · stamp collected' : ' · no stamp yet')),
-      el('div', null, el('button', { class: 'main', on: { click: () => { shut(); guide = null; travelTo(t.x + off, t.z + off, r ? 'Going to say haisai…' : 'Sailing to ' + t.en + '…'); } } }, r ? 'Join' : 'Go there now'),
+    miniCard.append(el('b', null, r ? r.name : t.en + ' ' + t.jp), el('small', null, r ? d : d + (t.pin ? '' : S.stamps[t.id] ? ' · stamp collected' : ' · no stamp yet')),
+      el('div', null, el('button', { class: 'main', on: { click: () => { shut(); guide = null; if (t.st) goPlatformFrom(t.st); else { const at = t.pin ? pinSpot(t) : [t.x + off, t.z + off]; travelTo(at[0], at[1], r ? 'Going to say haisai…' : 'Sailing to ' + t.en + '…', t.pin ? t : null); } } } }, r ? 'Join' : t.st ? 'Go to the platform' : 'Go there now'),
         r ? null : el('button', { on: { click: () => { guide = guide === t ? null : t; shut(); } } }, guide === t ? 'Stop guiding' : 'Guide me')));
   }
   drawMini();
@@ -494,7 +511,7 @@ function frame(now) {
   applyMood(under);
   U.uRing.value.x = P.x - OX; U.uRing.value.y = P.z - OZ;
   water.position.set(P.x - OX, 0, P.z - OZ); deepPlane.position.x = P.x - OX; deepPlane.position.z = P.z - OZ; sky.position.copy(camera.position);
-  updatePlaces(tNow, P.x, P.z, S.stamps); updateFish(tNow, P.x, P.z); updateRemotes(dt, tNow); bagStep(dt); breakerSpray(dt); updateParticles(dt);
+  updatePlaces(tNow, P.x, P.z, S.stamps); updateMarks(P.x, P.z); updateFish(tNow, P.x, P.z); updateRemotes(dt, tNow); bagStep(dt); breakerSpray(dt); updateParticles(dt);
   if (myBubble) { myBubbleT -= dt; myBubble.position.set(me.position.x, me.position.y + 3.6 * me.scale.y, me.position.z); myBubble.scale.set(3.2 * me.scale.y, .92 * me.scale.y, 1); if (myBubbleT <= 0) { myBubble.removeFromParent(); myBubble = null; } }
   if (started && !chill) updateHud(dt);
   renderer.render(INSIDE ? inScene : scene, camera);
@@ -503,7 +520,7 @@ async function boot(data) {
   if (data && data.stamps) Object.assign(S, data);
   refreshTitle(); applyStyle(); setLand(LAND[S.land] || S.land === 'foot' ? S.land : S.bike === false ? 'foot' : 'bike', true);
   try { await loadWorld(); } catch (e) { $('#go').textContent = 'Could not load the islands. Reload to retry.'; return; }
-  await loadNaha(); loadRail();
+  await loadNaha(); await loadMarks(); loadRail();
   initPlaces();
   const start = PLACES.find((p) => p.id === 'chatan') || PLACES[0];
   const sp = Array.isArray(S.pos) && isFinite(S.pos[0]) && isFinite(S.pos[1]) ? S.pos : [start.x, start.z];
@@ -512,7 +529,7 @@ async function boot(data) {
   applyMood(false); requestAnimationFrame(frame);
   const go = $('#go'); go.disabled = false; go.textContent = 'Haisai! Dive in';
   initRoom(); setInterval(() => { if (started) save(); }, 6000);
-  window.__rw = { P, S, cam, camera, renderer, NAHA, nahaReady, nahaPick, nahaBlocked, toggleBike, toggleFly, setLand, TRAFFIC, KIT, INST, ST, YUI, YUIAT: yuiAt, startTow, endTow, openSports, atShore, seaNear, enterShop, leaveShop, openShop, openBiz, shopsAtDoor, currentAction, get inside() { return INSIDE; }, INST, startDive, setMood: (m) => { moodAuto = false; moodT = m; }, travelTo, setPos, openPlace, openBag, mini: { sync: miniSync, pin(v) { miniPin = v; miniSync(); }, places: () => miniHits, get guide() { return guide; } }, PLACES, get frames() { return frameCount; } };
+  window.__rw = { MARKS, P, S, cam, camera, renderer, NAHA, nahaReady, nahaPick, nahaBlocked, toggleBike, toggleFly, setLand, TRAFFIC, KIT, INST, ST, YUI, YUIAT: yuiAt, startTow, endTow, openSports, atShore, seaNear, enterShop, leaveShop, openShop, openBiz, shopsAtDoor, currentAction, get inside() { return INSIDE; }, INST, startDive, setMood: (m) => { moodAuto = false; moodT = m; }, travelTo, setPos, openPlace, openBag, mini: { sync: miniSync, pin(v) { miniPin = v; miniSync(); }, places: () => miniHits, get guide() { return guide; } }, PLACES, get frames() { return frameCount; } };
 }
 const HOT = window.claude && window.claude.hot;
 if (HOT && HOT.snapshot) HOT.snapshot(() => JSON.parse(JSON.stringify(S)));

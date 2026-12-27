@@ -73,7 +73,7 @@ window.RW_DATA = (() => {
     P('chatan', 'Sunset Beach, Chatan', '北谷サンセットビーチ', 0, 'Mihama\'s American Village glows beside a west-facing beach. At dusk the whole town stops to watch the sun sink into the East China Sea.', 'tacorice', 'haisai', null, { sanshin: 1 }),
     P('naha', 'Naminoue Beach', '波の上ビーチ', 0, 'Naha\'s city beach lies under Naminoue Shrine, set on a limestone cliff where sailors prayed for safe passage.', 'porktamago', 'mensore', 'torii'),
     P('kokusai', 'Kokusai-dōri', '国際通り', 0, 'Naha\'s 1.6 km main street was rebuilt so fast after the war that people called it the Miracle Mile.', 'sata', 'kachashi', null, { sanshin: 1 }),
-    P('shuri', 'Shuri Castle', '首里城', 0, 'Hilltop seat of the Ryukyu Kingdom for about 450 years. Its red main hall burned in 2019 and craftspeople have been rebuilding it with Okinawan tile and lacquer.', 'chinsuko', 'gusuku', 'castle'),
+    P('shuri', 'Shuri Castle', '首里城', 0, 'Hilltop seat of the Ryukyu Kingdom for about 450 years. Its red main hall burned in October 2019 and reopened, rebuilt, in November 2026. The north and south halls beside the courtyard are still to come.', 'chinsuko', 'gusuku', 'castle'),
     P('zanpa', 'Cape Zanpa', '残波岬', 0, 'Two kilometres of 30 m cliffs in Yomitan, tipped with a white lighthouse. The name is written with the characters for lingering waves.', 'beniimo', 'churasan', 'lighthouse'),
     P('maeda', 'Cape Maeda · Blue Cave', '真栄田岬・青の洞窟', 0, 'Sunlight bounces off the white sand floor and turns the sea cave electric blue. Okinawa\'s best-loved snorkel spot.', 'mozuku', 'ino'),
     P('manzamo', 'Cape Manzamo', '万座毛', 0, 'An elephant-trunk cliff over the sea. King Shō Kei is said to have named it "the field where ten thousand can sit".', 'umibudo', 'akisamiyo'),

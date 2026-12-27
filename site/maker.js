@@ -23,7 +23,7 @@ function makerTabs() {
 function mkSet(k, i) { S.av[k] = i; if (k >= 9 && k <= 11) MK.act = 1.2; makerSwap(); makerBody(); }
 function makerBody() {
   const b = $('#mkBody'), top = b.scrollTop; b.textContent = ''; MK.queue.length = 0;
-  if (MK.tab === 4) { b.append(el('h3', null, 'Colour of your bike, boat, kart, car and plane')); const row = el('div', { class: 'mkCols' }); DATA.shirts.forEach((c, i) => row.append(el('button', { class: 'mkCol', style: 'background:' + mkHex(c), 'aria-label': 'Ride colour ' + (i + 1), 'aria-pressed': String(i === S.color), on: { click: () => { S.color = i; makerSwap(); makerBody(); } } }))); b.append(row); return; }
+  if (MK.tab === 4) { b.append(el('h3', null, 'Colour of your bike, boat, car and plane')); const row = el('div', { class: 'mkCols' }); DATA.shirts.forEach((c, i) => row.append(el('button', { class: 'mkCol', style: 'background:' + mkHex(c), 'aria-label': 'Ride colour ' + (i + 1), 'aria-pressed': String(i === S.color), on: { click: () => { S.color = i; makerSwap(); makerBody(); } } }))); b.append(row); return; }
   for (const [name, k, L] of MK_TABS[MK.tab][1]) {
     if (k === 11 && 0) continue; b.append(el('h3', null, name)); const colour = typeof L[0] !== 'string', row = el('div', { class: colour ? 'mkCols' : 'mkGrid' });
     L.forEach((v, i) => {

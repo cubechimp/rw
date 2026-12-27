@@ -26,7 +26,7 @@ function scrubAt(x, z) {      // the same weedy patches the ground shader paints
 }
 function grassAt(x, z) {      // how lush the ground is here: 0 none, 1 lawn, .6 woodland floor or scrub
   const S = NAHA.size, tx = Math.floor(x / S), tz = Math.floor(z / S), k = tx + '_' + tz, a = NAHA.tiles.get('naha:' + k), b = NAHA.tiles.get('pref:' + k), t = b && b.state === 3 ? b : null, lx = x - tx * S, lz = z - tz * S;
-  const cx = Math.floor(x / CS), cz = Math.floor(z / CS), ch = nearChunks.get(cx + ',' + cz); if (!ch || !ch.mix) return 0; const NS = ch.n;
+  const cx = Math.floor(x / CS), cz = Math.floor(z / CS), ch = nearChunks.get(cx + ',' + cz); if (!ch || !ch.mix || onField(x, z)) return 0; const NS = ch.n;
   const i = Math.min(NS - 1, Math.floor((x - cx * CS) / CS * NS + .5)), j = Math.min(NS - 1, Math.floor((z - cz * CS) / CS * NS + .5)), m = ch.mix[(j * (NS + 1) + i) * 3]; if (m < .02 && ch.mix[(j * (NS + 1) + i) * 3 + 1] > .5) return 0;
   let v = m; if ((b && b.state !== 3) || (a && a.state !== 3)) return 0;
   if (t) {
