@@ -1,0 +1,1 @@
+{'beach': 186, 'sights': 1094, 'aero': 830, 'towers': 24, 'z_shuri': 2065, 'z_churaumi': 129, 'z_naminoue': 65, 'z_kencho': 472, 'z_airport': 347, 'z_mihama': 197, 'z_arena': 63, 'z_shikina': 171, 'z_katsuren': 93, 'z_nakagusuku': 128, 'z_nakijin': 147, 'z_zakimi': 77, 'z_peace': 269, 'z_zanpa': 33, 'z_okiworld': 71}
