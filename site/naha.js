@@ -227,7 +227,7 @@ function buildNahaTile(t) {
   }
   if (A.p.length) { t.meshA = nMesh(nGeo(A), t); t.meshA.userData = { t, s: sA }; } if (Bq.p.length) { t.meshB = nMesh(nGeo(Bq), t); t.meshB.userData = { t, s: sB }; }
   const nm = t.set === 'naha' && NAHA.names && NAHA.names[t.key]; t.labels = [];      // names recorded in the city model (schools, stations, post offices...)
-  if (nm) for (const k in nm) { const i = +k; if (!(i < gr.length) || foot[i].gone) continue; const sp = textSprite([String(nm[k]).slice(0, 24)], { w: 512, h: 96, stroke: '#ffb23e' }); sp.userData.w = [x0 + cen[i * 2], gr[i] + hs[i] + 5, z0 + cen[i * 2 + 1]]; sp.visible = false; scene.add(sp); t.labels.push(sp); }
+  if (nm) for (const k in nm) { const i = +k; if (!(i < gr.length) || foot[i].gone) continue; t.labels.push({ n: String(nm[k]).slice(0, 24), w: [x0 + cen[i * 2], gr[i] + hs[i] + 5, z0 + cen[i * 2 + 1]] }); }
   if (tex) {
     t.tex = tex; t.mat = new T.ShaderMaterial({ uniforms: Object.assign({}, nearMat.uniforms, { uRoad: { value: tex }, uRoadRect: { value: new T.Vector3(x0 - OX, z0 - OZ, S) }, uPx: { value: 1 / RN }, uCover: { value: (t.cover = coverTex(t)) }, uLand: { value: (t.landT = landTex(t)) } }), vertexShader: nearMat.vertexShader, fragmentShader: nearMat.fragmentShader, defines: { HAS_ROAD: 1 } });
     for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) { const ch = nearChunks.get((t.tx * 2 + a) + ',' + (t.tz * 2 + c)); if (ch && ch.mesh && (t.set === 'naha' || ch.mesh.material === nearMat)) ch.mesh.material = t.mat; }
@@ -298,9 +298,9 @@ function clutterStep(t) {
   while (t.clq < t.foot.length && performance.now() - t0 < 3) { const i = t.clq++, f = t.foot[i]; if (f.yr === undefined || f.has2) continue; roofClutter(t.clB[clamp(Math.floor(f.cz / C), 0, N - 1) * N + clamp(Math.floor(f.cx / C), 0, N - 1)], t, i, () => f.yr, 0); }
   if (t.clq >= t.foot.length) { t.cl = []; t.clB.forEach((B, k) => { if (!B.p.length) return; const m = nMesh(nGeo(B), t); m.visible = false; m.userData.at = [(t.tx + (k % N + .5) / N) * NAHA.size, (t.tz + (Math.floor(k / N) + .5) / N) * NAHA.size]; t.cl.push(m); }); t.clB = null; t.clq = -1; }
 }
-function dropNahaTile(t) { dropStream(t); for (const m of [t.meshA, t.meshB, t.mesh2, ...(t.cl || [])]) if (m) { scene.remove(m); m.geometry.dispose(); } if (t.tex) t.tex.dispose(); if (t.cover) t.cover.dispose(); if (t.landT) t.landT.dispose(); if (t.pond) { scene.remove(t.pond); t.pond.geometry.dispose(); } if (t.mat) t.mat.dispose(); if (t.labels) for (const l of t.labels) { scene.remove(l); l.material.map.dispose(); l.material.dispose(); } if (t.pois) for (const q of t.pois) if (q.sp) { scene.remove(q.sp); q.sp.material.map.dispose(); q.sp.material.dispose(); q.sp = null; } }
+function dropNahaTile(t) { dropStream(t); for (const m of [t.meshA, t.meshB, t.mesh2, ...(t.cl || [])]) if (m) { scene.remove(m); m.geometry.dispose(); } if (t.tex) t.tex.dispose(); if (t.cover) t.cover.dispose(); if (t.landT) t.landT.dispose(); if (t.pond) { scene.remove(t.pond); t.pond.geometry.dispose(); } if (t.mat) t.mat.dispose(); t.labels = null; if (t.pois) for (const q of t.pois) if (q.sp) { scene.remove(q.sp); q.sp.material.map.dispose(); q.sp.material.dispose(); q.sp = null; } }
 function syncNaha() { for (const t of NAHA.tiles.values()) { for (const m of t.stream || []) m.position.set(t.tx * NAHA.size - OX, 0, t.tz * NAHA.size - OZ); for (const m of [t.meshA, t.meshB, t.mesh2, ...(t.cl || [])]) if (m) { m.position.set(t.tx * NAHA.size - OX, 0, t.tz * NAHA.size - OZ); m.updateMatrix(); } if (t.pond) { t.pond.position.set(t.tx * NAHA.size - OX, 0, t.tz * NAHA.size - OZ); t.pond.updateMatrix(); } if (t.mat) t.mat.uniforms.uRoadRect.value.set(t.tx * NAHA.size - OX, t.tz * NAHA.size - OZ, NAHA.size); } NAHA.poiT = 0; }
-function dropPoi(q) { if (q.sp) { scene.remove(q.sp); q.sp.material.map.dispose(); q.sp.material.dispose(); q.sp = null; } }
+function dropPoi(q) { q.sp = null; }      // the bubbles themselves belong to water.js: updateTags
 function updateNaha(px, pz, budget) {
   if (!NAHA.idx) return; const S = NAHA.size, R = U.uRing.value.z + 80, L2 = MOBILE ? 190 : 290; let built = 0, slow = 0;
   for (let tz = Math.floor((pz - R) / S); tz <= Math.floor((pz + R) / S); tz++) for (let tx = Math.floor((px - R) / S); tx <= Math.floor((px + R) / S); tx++) {
@@ -317,22 +317,15 @@ function updateNaha(px, pz, budget) {
     if (t.state === 2 && built < budget) { buildNahaTile(t); built++; }
     if (t.state !== 3) continue;
     if (t.clq >= 0 && !slow) { clutterStep(t); slow = 1; } if (t.cl) for (const m of t.cl) m.visible = Math.hypot(m.userData.at[0] - px, m.userData.at[1] - pz) < (MOBILE ? 330 : 470);
-    if (t.labels) for (const l of t.labels) { const w = l.userData.w, dd = Math.hypot(w[0] - px, w[2] - pz); l.visible = dd < 700; if (l.visible) { const s = clamp(dd * .09, 2.4, 60); l.scale.set(s * l.userData.aspect * .45, s * .45, 1); l.position.set(w[0] - OX, w[1] + s * .3, w[2] - OZ); } }
     const d2 = Math.hypot(Math.max(t.tx * S - px, 0, px - (t.tx + 1) * S), Math.max(t.tz * S - pz, 0, pz - (t.tz + 1) * S));      // 0 while you are inside the tile
     if (t.l2 && t.m2s === 0 && d2 < L2) { t.m2s = 1; fetch(t.set + '/m_' + t.key + '.json').then((r) => r.json()).then((m) => { t.m2 = m; t.m2s = 2; }).catch(() => { t.m2s = -1; }); }
     if (t.m2s === 2 && built < budget) { buildNahaLod2(t); built++; }
     const show2 = !!t.mesh2 && d2 < L2 + (t.show2 ? 150 : 0); t.show2 = show2; if (t.mesh2) t.mesh2.visible = show2; if (t.meshB) t.meshB.visible = !show2;
   }
-  // business labels: the nearest ones get a sign, re-chosen a few times a second
-  const PR = MOBILE ? 55 : 70, PN_ = MOBILE ? 14 : 24;      // business signs only show when you are right there
+  // the shops near by, re-chosen a few times a second
   if (!(NAHA.poiT-- > 0)) {
-    NAHA.poiT = 18; const c = [], food = [], KR = MOBILE ? 240 : 330;
-    for (const t of NAHA.tiles.values()) if (t.pois) for (const q of t.pois) { q.dd = Math.hypot(q.x - px, q.z - pz); if (q.dd < PR && !q.mute) c.push(q); else dropPoi(q); if (q.kind && q.dd < KR) food.push(q); }
-    c.sort((a, b) => a.dd - b.dd);
-    c.forEach((q, i) => { if (i >= PN_) dropPoi(q); else if (!q.sp) { q.sp = textSprite(q.cat ? [q.name, q.cat] : [q.name], { w: 384, h: q.cat ? 96 : 72, stroke: q.kind ? '#ff4fa3' : '#19c8ff' }); q.sp.userData.q = q; if (q.lx === undefined) q.y = heightAt(q.x, q.z) + 4.2; scene.add(q.sp); } });
-    NAHA.poiShown = c.slice(0, PN_); updateShops(food);
+    NAHA.poiT = 18; const food = [], KR = MOBILE ? 240 : 330; for (const t of NAHA.tiles.values()) if (t.pois) for (const q of t.pois) { q.dd = Math.hypot(q.x - px, q.z - pz); if (q.kind && q.dd < KR) food.push(q); } updateShops(food);
   }
-  if (NAHA.poiShown) for (const q of NAHA.poiShown) if (q.sp) { const dd = Math.hypot(q.x - px, q.z - pz), s = clamp(dd * .05, 1.2, 14); q.sp.scale.set(s * q.sp.userData.aspect * .5, s * .5, 1); q.sp.position.set((q.lx === undefined ? q.x : q.lx) - OX, q.y + s * .25, (q.lz === undefined ? q.z : q.lz) - OZ); }
 }
 function nahaReady(px, pz) { if (!NAHA.idx) return true; for (const t of NAHA.tiles.values()) if (t.state === 1 || t.state === 2 || t.m2s === 1 || t.m2s === 2) return false; return true; }
 

@@ -67,7 +67,7 @@ function stationBuild(O, st, ox, oz, n) {
     const cv2 = document.createElement('canvas'); cv2.width = 1024; cv2.height = 256; const d = cv2.getContext('2d'); d.drawImage(cv, 0, 0); d.fillStyle = '#fff'; d.fillRect(0, 197, 1024, 59); d.fillStyle = '#24304a'; d.textBaseline = 'middle'; d.font = '700 30px ' + F_; d.textAlign = 'left'; if (b) d.fillText('◀ ' + b.name + ' ' + b.en, 24, 226, 470); d.textAlign = 'right'; if (a) d.fillText(a.name + ' ' + a.en + ' ▶', 1000, 226, 470);
     for (const s of [-1, 1]) { const t = new T.CanvasTexture(s < 0 ? cv2 : cv), pl = new T.Mesh(new T.PlaneGeometry(4.4, 1.1), new T.MeshBasicMaterial({ map: t, side: T.FrontSide })); pl.userData.w = [p[0] - n[0] * 7.6 + sx * 7.62 * s, F + 2.35, p[1] - n[1] * 7.6 + sz * 7.62 * s]; pl.rotation.y = Math.atan2(-sx * s, -sz * s); scene.add(pl); st.boards.push(pl); }
   }
-  if (st.name && !st.sp) { st.sp = textSprite([st.name + ' ' + st.en, 'ゆいレール Yui Rail'], { w: 512, h: 100, stroke: '#d8284a' }); st.sp.userData.w = [p[0], F + 7.2, p[1]]; st.sp.scale.set(10, 2, 1); scene.add(st.sp); }
+  if (st.name && !st.sp) { st.sp = 1; TAG_ST.push({ n: st.name + ' ' + st.en, x: p[0], y: F + 4, z: p[1] }); }
 }
 function railNear() { if (!YUI.L || P.fly) return null; for (const s of YUI.st) { const p = YUI.pts[s.i]; if (Math.hypot(p[0] - P.x, p[1] - P.z) < 34 && P.y < yuiY(s.i) + 2) return s; } return null; }
 function nextTrain(st, dir) {      // seconds until the next one opens its doors here; 0 if it is standing here now

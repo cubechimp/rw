@@ -7,6 +7,7 @@ function loadHide() { LOAD.on = false; LOAD.boot = false; const e = $('#load'); 
 function worldParts() {      // [done, all]: what still has to be built around the player
   let n = 0, d = 0; const c = (ok, w) => { n += w; if (ok) d += w; }, S = NAHA.size, R = VIEW * .95; c(!pendNear.length, 3); if (!NAHA.idx) return [d, n];
   for (const s of NAHA.sets) for (let tz = Math.floor((P.z - R) / S); tz <= Math.floor((P.z + R) / S); tz++) for (let tx = Math.floor((P.x - R) / S); tx <= Math.floor((P.x + R) / S); tx++) { const k = tx + '_' + tz; if (!s.idx[k]) continue; const t = NAHA.tiles.get(s.dir + ':' + k), near = Math.hypot(Math.max(tx * S - P.x, 0, P.x - (tx + 1) * S), Math.max(tz * S - P.z, 0, P.z - (tz + 1) * S)) < RNG.tall; c(t && (t.state === 3 || t.state === -1), 2); if (near) { c(t && (t.state === -1 || t.clq === -1), 1); c(t && t.m2s !== 1 && t.m2s !== 2, 1); if (s.dir === 'pref') c(t && (t.state === -1 || !t.roads || t.plan), 1); } }
+  c(!streamNext(), 2);
   if (NAHA.food) { let w = 0; for (const q of NAHA.food) if (!q.placed && q.dd < 160) w++; c(!w, 1); } if (MARKS.all) for (const e of MARKS.all) if (Math.hypot(e.x - P.x, e.z - P.z) - e.r < VIEW) c(MARKS.live.has(e.k), 1); return [d, n];
 }
 function loadStep() {      // every frame while the screen is up

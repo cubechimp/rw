@@ -72,7 +72,7 @@ addEventListener('keydown', (e) => {
   if (INSIDE || P.tow) return;
   if (e.code === 'KeyF') toggleFly();
   if (P.mode === 'land' && !P.fly) { if (e.code === 'KeyB' || e.code === 'Digit1') setLand('bike'); if (e.code === 'KeyC' || e.code === 'Digit2') setLand('kei'); }
-  else if (!P.fly) { if (e.code === 'Digit1') setCraft('jetski'); if (e.code === 'Digit2') setCraft('sabani'); if (e.code === 'Digit3') setCraft('sup'); }
+  else if (!P.fly) { if (e.code === 'Digit1') setCraft('jetski'); if (e.code === 'Digit2') setCraft('sup'); }
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; inp.boost = false; });
@@ -90,6 +90,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; inp.boos
   canvas.addEventListener('wheel', (e) => { cam.dist = clamp(cam.dist + e.deltaY * .01, 5, 40); }, { passive: true });
   const bb = $('#bBoost'); bb.addEventListener('pointerdown', (e) => { inp.boost = true; bb.classList.add('on'); bb.setPointerCapture(e.pointerId); });
   for (const ev of ['pointerup', 'pointercancel']) bb.addEventListener(ev, () => { inp.boost = false; bb.classList.remove('on'); });
+  { const bj = $('#bJump'), off = () => { inp.drift = false; bj.classList.remove('on'); }; bj.addEventListener('pointerdown', (e) => { if (!canDrift()) return; inp.drift = true; bj.classList.add('on'); bj.setPointerCapture(e.pointerId); }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) bj.addEventListener(k, off); addEventListener('blur', off); }      // held, like Boost
   $('#bJump').addEventListener('click', jump); for (const b of document.querySelectorAll('[data-land]')) b.addEventListener('click', () => setLand(b.dataset.land)); $('#bFly').addEventListener('click', toggleFly);
   $('#style').addEventListener('click', () => { S.gba = !S.gba; applyStyle(); save(); }); $('#act').addEventListener('click', doAction);
   $('#bSnd').addEventListener('click', () => { S.muted = !S.muted; if (master) master.gain.value = S.muted ? 0 : .8; $('#sndw').style.display = S.muted ? 'none' : ''; save(); });
@@ -98,9 +99,9 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; inp.boos
   $('#close').addEventListener('click', closeModal); $('#modal').addEventListener('pointerdown', (e) => { if (e.target.id === 'modal') closeModal(); });
   $('#chill').addEventListener('click', () => { chill = false; $('#chill').hidden = true; $('#hud').hidden = false; });
 })();
-function setCraft(c, quiet) {
+function setCraft(c, quiet) { if (c !== 'jetski') c = 'sup';      // two rides on the water: the jet ski and the surfboard
   P.craft = S.craft = c; for (const b of document.querySelectorAll('[data-craft]')) b.classList.toggle('sel', b.dataset.craft === c);
-  if (started && !quiet) toast(CRAFT_INFO[c].label, c === 'sabani' ? 'A traditional Okinawan fishing canoe under sail.' : c === 'sup' ? 'Paddle it like a SUP. Point it at the beach as a wave rises behind you, and you will catch it.' : 'Hold Boost to fly across the bay.');
+  if (started && !quiet) toast(CRAFT_INFO[c].label, c === 'sup' ? 'Hold Boost to paddle with your arms. When a wave picks you up, you stand up by yourself.' : 'Hold Boost to fly across the bay.');
 }
 function setLand(v, quiet) {      // tap the ride you are on to get off and walk
   if (!quiet && (!started || modalOpen || chill || INSIDE || P.rail)) return;
@@ -142,7 +143,9 @@ function sayEmote(i) {
   if (!(i >= 0 && i < EMOTES.length)) return; P.emote = i; P.emoteT = Date.now(); P.emoteAt = tNow; if (myBubble) myBubble.removeFromParent();
   myBubble = textSprite([EMOTES[i]], { w: 384, h: 110, stroke: '#ff4fa3' }); myBubbleT = 4; (INSIDE ? inScene : scene).add(myBubble); if (EMOTE_WORD[i]) learn(EMOTE_WORD[i]); if (i === 7 && AC) [0, 2, 4, 5, 4, 2, 3, 5, 4, 2, 0].forEach((n, k) => pluck(n, .4, AC.currentTime + .3 + k * .45)); else pluck((11 - i) % 6, .3);
 }
-function canHop() { return P.rail ? P.rail.on === 'train' && started : started && !chill && !INSIDE && !P.fly && !P.diving && !P.tow && (P.mode === 'land' ? P.land !== 'kei' : P.craft === 'jetski'); }      // on foot, bicycle and jet ski; not the kei car
+function canHop() { return P.rail ? P.rail.on === 'train' && started : started && !chill && !INSIDE && !P.fly && !P.diving && !P.tow && (P.mode === 'land' ? P.land !== 'kei' : true); }      // on foot, bicycle and jet ski; not the kei car
+function canDrift() { return started && !chill && !INSIDE && !P.fly && !P.rail && !P.tow && P.mode === 'land' && P.land === 'kei'; }      // the kei car slides instead of hopping
+function skidSfx(v) { if (!AC || S.muted) return; const s = AC.createBufferSource(); s.buffer = AC._noise; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500 + Math.random() * 500; f.Q.value = 7; const g = AC.createGain(), t = AC.currentTime; g.gain.setValueAtTime(.0005, t); g.gain.linearRampToValueAtTime(v, t + .04); g.gain.exponentialRampToValueAtTime(.0005, t + .24); s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * .3); s.stop(t + .26); }
 function jump() {      // every jump is a full 360: a pirouette on foot, a spin on the ride
   if (P.rail) { if (canHop()) P.rail.out = !P.rail.out; return; }
   if (!canHop() || modalOpen || P.air) return; const foot = P.mode === 'land' && !LAND[P.land], v = (foot ? 7.2 : 8.5) * PS;
@@ -187,7 +190,7 @@ function startDive() {
 function surfStep(dt, nx, nz, mag, iy) {
   const B = breakAt(P.x, P.z, tNow, true); if (P.surf) { const s = Math.atan2(B.x, -B.z), d = Math.atan2(Math.sin(P.h - s), Math.cos(P.h - s)); if (iy > -.5 || Math.abs(d) < 1.3) P.h = s + clamp(d, -1.3, 1.3); }      // the wave keeps you pointing in; pull back to get off
   const fx = Math.sin(P.h), fz = -Math.cos(P.h), to = fx * B.x + fz * B.z, along = fx * -B.z + fz * B.x;
-  if (!P.surf) { if (B.A > .65 && B.u > -1.35 && B.u < .15 && to > .15 && (mag > .05 || P.speed > .6)) { P.surf = { m: 0, off: 0 }; splashSfx(.2); } else return [nx, nz]; }
+  if (!P.surf) { if (B.A > .65 && B.u > -1.35 && B.u < .15 && to > -.1 && (mag > .05 || P.speed > .6)) { P.surf = { m: 0, off: 0 }; splashSfx(.2); } else return [nx, nz]; }
   const W = P.surf; W.off = iy < -.5 ? W.off + dt : 0;
   if (B.A < .3 || B.u > 1.2 || B.u < -2.4 || B.d < 24 || W.off > .35) {
     P.surf = null; P.speed = Math.min(P.speed, 5); if (W.m > 12) { const m = Math.round(W.m), g = Math.floor(m / 40), best = m > (S.surf || 0); if (best) S.surf = m; S.glass += g; ding(988, 1480); toast('Surfed ' + m + ' m', (best ? 'Your longest wave yet. ' : '') + (g ? '+' + g + ' Ryukyu glass' : '')); save(); } return [nx, nz];
@@ -218,18 +221,22 @@ function updatePlayer(dt) {
   const mag = Math.min(1, Math.hypot(ix, iy)), sea = P.mode === 'sea', ci = CRAFT_INFO[P.craft];
   const ride = !sea && !chill ? LAND[P.land] : null, biking = !!ride;
   let maxS = P.diving ? 3.2 : sea ? ci.max : ride ? ride.max : 7.5, turn = P.diving ? 5 : sea ? ci.turn : ride ? ride.turn : 10, acc = P.diving ? 6 : sea ? ci.acc : ride ? ride.acc : 30;
+  const drift = (inp.drift || keys.Space) && canDrift() && !P.air && P.speed > 7 * PS; if (drift) { turn *= 2.7; maxS *= .72; } P.drift = drift;      // the nose swings round nearly twice as fast, the wheels let go
   maxS *= PS; acc *= PS;      // half-scale world: you cover real ground twice as fast
-  const boosting = (inp.boost || keys.ShiftLeft || keys.ShiftRight) && mag > .1 && !P.diving;      // no cooldown
-  if (boosting) maxS *= sea ? 1.6 : 1.7;
+  const board = sea && P.craft === 'sup' && !P.diving, held = inp.boost || keys.ShiftLeft || keys.ShiftRight, boosting = held && (mag > .1 || board) && !P.diving;      // no cooldown
+  if (boosting && !board) maxS *= sea ? 1.6 : 1.7;
+  P.stroke = board && held && !P.surf && !P.air; if (board) { P.strokeT = P.stroke ? (P.strokeT || 0) + dt * 5.2 : 0; maxS = P.stroke ? 7.6 + 1.5 * Math.abs(Math.sin(P.strokeT)) : 1.4; if (P.stroke && Math.floor(P.strokeT / Math.PI) !== P.strokeN) { P.strokeN = Math.floor(P.strokeT / Math.PI); const s = P.strokeN % 2 ? 1 : -1; for (let i = 0; i < 6; i++) emit(P.x + Math.sin(P.h) * .5 + Math.cos(P.h) * s * .62 - OX, P.y + .15, P.z - Math.cos(P.h) * .5 + Math.sin(P.h) * s * .62 - OZ, (Math.random() - .5) * 1.5 - Math.sin(P.h) * 2, 1 + Math.random() * 1.6, (Math.random() - .5) * 1.5 + Math.cos(P.h) * 2, .35 + Math.random() * .4, .6); } }      // lying down you only drift; Boost is the arm stroke that takes you out
   if (P.buffT > 0) { P.buffT -= dt; maxS *= 1.15; } if (P.luckT > 0) P.luckT -= dt;
   if (mag > .05) {
     const want = cam.yaw + Math.atan2(ix, iy); let dh = want - P.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
     const stepA = turn * dt * ((sea && !P.diving) || biking ? .35 + .65 * Math.min(1, P.speed / 6 + .3) : 1); P.h += clamp(dh, -stepA, stepA);
     P.lean = lerp(P.lean || 0, clamp(dh, -1, 1) * (sea || biking ? .35 : 0), dt * 5);
   } else P.lean = lerp(P.lean || 0, 0, dt * 5);
-  P.speed += clamp(mag * maxS - P.speed, -acc * dt * 1.6, acc * dt);
-  let nx = P.x + Math.sin(P.h) * P.speed * dt, nz = P.z - Math.cos(P.h) * P.speed * dt;
-  if (sea && P.craft === 'sup' && !P.diving && !P.air) [nx, nz] = surfStep(dt, nx, nz, mag, iy); else P.surf = null;
+  P.speed += clamp((board && P.stroke ? 1 : mag) * maxS - P.speed, -acc * dt * 1.6, acc * dt);
+  if (P.land !== 'kei' || !ride || P.vh === undefined || P.speed < 1) P.vh = P.h; else { let e = P.h - P.vh; e = Math.atan2(Math.sin(e), Math.cos(e)); P.vh += e * (1 - Math.exp(-dt * (drift ? 7.5 : 13))); P.slip = e; }      // where the car is going, as opposed to where it points
+  if (drift && Math.abs(P.slip) > .12) { const k = Math.min(1, Math.abs(P.slip) * 1.6); for (const s of [-1, 1]) if (Math.random() < k * dt * 50) { const bx = P.x - Math.sin(P.h) * 1.35 + Math.cos(P.h) * s * .62 - OX, bz = P.z + Math.cos(P.h) * 1.35 + Math.sin(P.h) * s * .62 - OZ; emit(bx, P.y + .14, bz, (Math.random() - .5) * 1.6, .5 + Math.random() * 1.1, (Math.random() - .5) * 1.6, .45 + Math.random() * .4, .8); } if (tNow - (P.skidT || 0) > .13) { P.skidT = tNow; skidSfx(.02 + .05 * k); } }
+  let nx = P.x + Math.sin(P.vh) * P.speed * dt, nz = P.z - Math.cos(P.vh) * P.speed * dt;
+  if (sea && P.craft === 'sup' && !P.diving && (!P.air || P.surf)) [nx, nz] = surfStep(dt, nx, nz, mag, iy); else P.surf = null;
   nx = clamp(nx, -498000, 365000); nz = clamp(nz, -190000, 242000);
   if (!sea && !P.diving && gmove(nx, nz)) {      // trees, poles, benches, parked cars: solid too
     [nx, nz] = solidMove(P.x, P.z, nx, nz, ride ? (P.land === 'kei' ? .95 : .42) : .30, P.y);
@@ -269,9 +276,9 @@ function updatePlayer(dt) {
   const onRide = P.mode === 'land' && !chill && LAND[P.land] ? P.land : null;
   if (onRide) {      // wheels follow the slope; the bicycle leans into a turn, the cars roll out of it
     const e = 1.2 * PS, sl = groundAt(P.x + Math.sin(P.h) * e, P.z - Math.cos(P.h) * e) - groundAt(P.x - Math.sin(P.h) * e, P.z + Math.cos(P.h) * e);
-    P.pitch = lerp(P.pitch || 0, P.air ? 0 : clamp(Math.atan2(sl, 2.4 * PS), -.5, .5), dt * 8); me.rotation.x = P.pitch; me.rotation.z = onRide === 'bike' ? -(P.lean || 0) : (P.lean || 0) * .3;
+    P.pitch = lerp(P.pitch || 0, P.air ? 0 : clamp(Math.atan2(sl, 2.4 * PS), -.5, .5), dt * 8); me.rotation.x = P.pitch; me.rotation.z = onRide === 'bike' ? -(P.lean || 0) : (P.lean || 0) * (P.drift ? .55 : .3);
   }
-  poseIslander(me, chill ? 'sit' : P.mode, P.craft, P.diving, tNow, P.speed / PS, poseOpt({ dt, ride: onRide, surf: P.surf, lean: P.surf ? P.surf.lean : 0, air: P.air, lift: P.jy, spin: P.air && P.spin ? clamp(P.airT / P.airDur, 0, 1) : 0 }));
+  poseIslander(me, chill ? 'sit' : P.mode, P.craft, P.diving, tNow, P.speed / PS, poseOpt({ dt, ride: onRide, surf: P.surf, lean: P.surf ? P.surf.lean : 0, air: P.air, lift: P.jy, stroke: P.stroke ? P.strokeT : 0, spin: P.air && P.spin ? clamp(P.airT / P.airDur, 0, 1) : 0 }));
   if (engineGain) { const car = onRide === 'kei', on = ((P.mode === 'sea' && P.craft === 'jetski' && !P.diving) || (car && P.speed > .5)) && !S.muted; engineGain.gain.value = lerp(engineGain.gain.value, on ? .012 + Math.min(.05, P.speed * .0018) : 0, .1); engineOsc.frequency.value = (P.mode === 'land' && P.land === 'kei' ? 38 : 46) + P.speed / PS * (P.mode === 'land' && P.land === 'kei' ? 2 : 3.2); }
   collectFloats();
   // sea life
@@ -364,7 +371,7 @@ function passportBody(tab) {      // stamps, food, words and sea life: shown und
 let hudT = 0, curMuni = '';
 const mini = $('#mini'), mc = mini.getContext('2d');
 function updateHud(dt) {
-  hudT -= dt; const a = currentAction(), ab = $('#act'); ab.hidden = !a; if (a && ab.textContent !== a.label) ab.textContent = a.label; syncRideButtons(); const hb = $('#bJump'), ch = canHop(); if (hb.hidden === ch) hb.hidden = !ch; const jl = P.rail ? P.rail.out ? 'Inside' : 'Outside' : P.mode === 'land' && !LAND[P.land] ? 'Jump' : 'Spin'; if (!P.tow) { const bl = P.mode === 'land' && !LAND[P.land] && !P.fly ? 'Run' : 'Boost', bs = $('#bBoost').firstChild; if (bs.textContent !== bl) { bs.textContent = bl; bs.parentNode.setAttribute('aria-label', bl); } } if (hb.firstChild.textContent !== jl) hb.firstChild.textContent = jl;
+  hudT -= dt; const a = currentAction(), ab = $('#act'); ab.hidden = !a; if (a && ab.textContent !== a.label) ab.textContent = a.label; syncRideButtons(); const hb = $('#bJump'), ch = canHop() || canDrift(); if (hb.hidden === ch) hb.hidden = !ch; const jl = P.rail ? P.rail.out ? 'Inside' : 'Outside' : P.mode === 'land' && !LAND[P.land] ? 'Jump' : canDrift() ? 'Drift' : 'Hop'; if (!P.tow) { const bl = P.mode === 'land' && !LAND[P.land] && !P.fly ? 'Run' : 'Boost', bs = $('#bBoost').firstChild; if (bs.textContent !== bl) { bs.textContent = bl; bs.parentNode.setAttribute('aria-label', bl); } } if (hb.firstChild.textContent !== jl) { hb.firstChild.textContent = jl; hb.setAttribute('aria-label', jl); }
   if (hudT > 0) return; hudT = .25; P.shore = !INSIDE && !P.fly && !P.tow && atShore();
   let code = ''; for (const r of muniRings) { if (P.x < r.bb[0] || P.x > r.bb[2] || P.z < r.bb[1] || P.z > r.bb[3]) continue; if (inRing(r, P.x, P.z)) { code = r.code; break; } }
   const loc = $('#loc'), m = DATA.muni[code];
@@ -478,7 +485,7 @@ async function initRoom() {
   } catch (e) { ROOM = null; return; }
   setInterval(() => {
     if (!ROOM || !started) return;
-    const st = { x: Math.round(P.x * 10) / 10, z: Math.round(P.z * 10) / 10, y: Math.round(P.y * 10) / 10, h: Math.round(P.h * 100) / 100, m: INSIDE ? 8 : P.rail && P.rail.on === 'train' ? 13 : P.tow ? P.tow.K.m : P.fly ? 5 : P.mode === 'land' ? (LAND[P.land] ? LAND[P.land].m : 0) : CRAFTS.indexOf(P.craft) + 1, d: P.diving ? 1 : 0, n: S.name, c: S.color, a: avEnc(AV(S.av || S.look)), e: P.emote, et: P.emoteT, j: P.jumpStamp || 0, u: P.useStamp || 0, uk: P.use || 0, q: gearCodes() }; if (INSIDE) { st.i = INSIDE.id; st.ix = Math.round(INSIDE.x * 10) / 10; st.iz = Math.round(INSIDE.z * 10) / 10; }
+    const st = { x: Math.round(P.x * 10) / 10, z: Math.round(P.z * 10) / 10, y: Math.round(P.y * 10) / 10, h: Math.round(P.h * 100) / 100, m: INSIDE ? 8 : P.rail && P.rail.on === 'train' ? 13 : P.tow ? P.tow.K.m : P.fly ? 5 : P.mode === 'land' ? (LAND[P.land] ? LAND[P.land].m : 0) : CRAFTS.indexOf(P.craft) + 1, d: P.diving ? 1 : 0, n: S.name, c: S.color, a: avEnc(AV(S.av || S.look)), e: P.emote, et: P.emoteT, j: P.jumpStamp || 0, u: P.useStamp || 0, uk: P.use || 0, q: gearCodes() }; if (P.mode === 'sea' && P.craft === 'sup') st.b = P.surf ? 2 : P.stroke ? 1 : 0; if (INSIDE) { st.i = INSIDE.id; st.ix = Math.round(INSIDE.x * 10) / 10; st.iz = Math.round(INSIDE.z * 10) / 10; }
     if (P.rail && P.rail.on === 'train') { st.i = P.rail.dir * 100 + P.rail.k; st.ix = Math.round(P.rail.a * 10) / 10; st.iz = Math.round(P.rail.lat * 10) / 10; } const js = JSON.stringify(st); if (js === lastSent) return; lastSent = js; ROOM.presence(st).catch(() => {});
   }, 150);
 }
@@ -513,7 +520,7 @@ function frame(now) {
   applyMood(under);
   U.uRing.value.x = P.x - OX; U.uRing.value.y = P.z - OZ;
   water.position.set(P.x - OX, 0, P.z - OZ); deepPlane.position.x = P.x - OX; deepPlane.position.z = P.z - OZ; sky.position.copy(camera.position);
-  updatePlaces(tNow, P.x, P.z, S.stamps); updateMarks(P.x, P.z); updateTowns(dt); updateStreams(); updateFish(tNow, P.x, P.z); updateRemotes(dt, tNow); bagStep(dt); breakerSpray(dt); updateParticles(dt);
+  updatePlaces(tNow, P.x, P.z, S.stamps); updateMarks(P.x, P.z); updateTowns(dt); updateStreams(); updateTags(dt); updateFish(tNow, P.x, P.z); updateRemotes(dt, tNow); bagStep(dt); breakerSpray(dt); updateParticles(dt);
   if (myBubble) { myBubbleT -= dt; myBubble.position.set(me.position.x, me.position.y + 3.6 * me.scale.y, me.position.z); myBubble.scale.set(3.2 * me.scale.y, .92 * me.scale.y, 1); if (myBubbleT <= 0) { myBubble.removeFromParent(); myBubble = null; } }
   if (started && !chill) updateHud(dt);
   if (!LOAD.on || frameCount % 5 === 0 || LOAD.ok > 2) renderer.render(INSIDE ? inScene : scene, camera);
@@ -527,7 +534,7 @@ async function boot(data) {
   initPlaces();
   const start = PLACES.find((p) => p.id === 'chatan') || PLACES[0];
   const sp = Array.isArray(S.pos) && isFinite(S.pos[0]) && isFinite(S.pos[1]) ? S.pos : [start.x, start.z];
-  P.craft = CRAFT_INFO[S.craft] ? S.craft : 'jetski'; await loadBody(); me = makeIslander(S.color, S.av || S.look); me.rotation.order = 'YXZ';
+  P.craft = S.craft = S.craft === 'sup' || S.craft === 'sabani' ? 'sup' : 'jetski'; await loadBody(); me = makeIslander(S.color, S.av || S.look); me.rotation.order = 'YXZ';
   setPos(sp[0], sp[1]); P.h = Math.atan2(start.cx - start.x, -(start.cz - start.z)); cam.yaw = P.h + 2.4; rebuildMe();
   LOAD.t0 = performance.now(); LOAD.stage = 0; $('#loadT').textContent = 'Opening the shops…'; applyMood(false); requestAnimationFrame(frame);
   const go = $('#go'); go.disabled = false; go.textContent = 'Haisai! Dive in';

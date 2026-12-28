@@ -288,6 +288,5 @@ function updateRail() {
   if (!YUI.L) return; const N = YUI.pts.length, far = VIEW + 340; let made = 0;
   for (let c = 0; c * 50 < N - 1; c++) { const p = YUI.pts[Math.min(N - 1, c * 50 + 25)], d = Math.hypot(p[0] - P.x, p[1] - P.z); let m = YUI.chunks.get(c); if (d < far + 60 && m === undefined && !made) { YUI.chunks.set(c, m = yuiChunk(c)); made = 1; } if (m) { m.visible = d < far + 60; m.position.set(m.userData.o[0] - OX, 0, m.userData.o[1] - OZ); } }
   for (const s of YUI.st) if (s.boards) for (const b of s.boards) { const w = b.userData.w; b.visible = Math.hypot(w[0] - P.x, w[2] - P.z) < 180; b.position.set(w[0] - OX, w[1], w[2] - OZ); }
-  for (const s of YUI.st) if (s.sp) { const w = s.sp.userData.w; s.sp.visible = Math.hypot(w[0] - P.x, w[2] - P.z) < 260; s.sp.position.set(w[0] - OX, w[1], w[2] - OZ); }
   trainsDraw(far);
 }
