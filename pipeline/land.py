@@ -42,7 +42,7 @@ A, L, P, K = [], [], [], []; src = sys.argv[2]; rel = []; need = {}
 for o in osmium.FileProcessor(src, osmium.osm.RELATION).with_filter(osmium.filter.EmptyTagFilter()):
     t = {k.k: k.v for k in o.tags}
     if t.get('type') == 'multipolygon' and cls(t): m = [(x.ref, x.role) for x in o.members if x.type == 'w']; rel.append((t, m)); need.update({q[0]: None for q in m})
-def extra(t): return {k: t[k] for k in ('sport', 'surface', 'name', 'crop', 'trees', 'leaf_type', 'height', 'access', 'wetland', 'water', 'parking', 'fence_type', 'width', 'religion', 'building') if k in t}
+def extra(t): return {k: t[k] for k in ('sport', 'surface', 'name', 'crop', 'trees', 'leaf_type', 'height', 'access', 'wetland', 'water', 'parking', 'fence_type', 'width', 'religion', 'building', 'tunnel', 'covered', 'layer', 'intermittent') if k in t}
 def konbini(t, c):
     n = ' '.join(t.get(k, '') for k in ('brand', 'brand:en', 'name', 'name:en', 'operator')); l = n.lower(); b = 'L' if 'lawson' in l or 'ローソン' in n else '7' if '7-eleven' in l or 'seven' in l or 'セブン' in n or '7-11' in l else 'F' if 'family' in l or 'ファミリーマート' in n else ''
     if b and t.get('amenity') != 'atm': K.append([b, round(c[0], 1), round(c[1], 1), t.get('name', ''), t.get('branch', ''), t.get('addr:full', ''), t.get('phone', '')])
