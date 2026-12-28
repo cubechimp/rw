@@ -65,7 +65,7 @@ function stripTop(g, y) {      // the parked cars go without the surfboard
   const p = g.attributes.position, keep = []; for (let i = 0; i < p.count; i += 3) if (Math.min(p.getY(i), p.getY(i + 1), p.getY(i + 2)) < y) keep.push(i, i + 1, i + 2); const o = new T.BufferGeometry(); for (const k in g.attributes) { const a = g.attributes[k], n = a.itemSize, r = new Float32Array(keep.length * n); keep.forEach((v, i) => { for (let j = 0; j < n; j++) r[i * n + j] = a.array[v * n + j]; }); o.setAttribute(k, new T.BufferAttribute(r, n)); } return o;
 }
 function sPut(k, x, y, z, rot, sx, sy, sz, tint) {
-  const I = INST['s_' + k], n = ST.n[k]; if (n >= I.cap) return; ST.n[k] = n + 1; const a = I.mesh.instanceMatrix.array, o = n * 16, c = Math.cos(rot), s = Math.sin(rot); sx = sx || 1; sy = sy || 1; sz = sz || 1;
+  const I = INST['s_' + k], n = ST.n[k]; if (n >= I.cap || GUARD[k] !== undefined && !roadFree(x, z, GUARD[k] * .5)) return; ST.n[k] = n + 1; const a = I.mesh.instanceMatrix.array, o = n * 16, c = Math.cos(rot), s = Math.sin(rot); sx = sx || 1; sy = sy || 1; sz = sz || 1;
   a[o] = c * sx; a[o + 1] = 0; a[o + 2] = -s * sx; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = sy; a[o + 6] = 0; a[o + 7] = 0; a[o + 8] = s * sz; a[o + 9] = 0; a[o + 10] = c * sz; a[o + 11] = 0; a[o + 12] = x - OX; a[o + 13] = y; a[o + 14] = z - OZ; a[o + 15] = 1;
   const C = I.mesh.instanceColor.array; if (tint) { C[n * 3] = tint[0]; C[n * 3 + 1] = tint[1]; C[n * 3 + 2] = tint[2]; } else C[n * 3] = C[n * 3 + 1] = C[n * 3 + 2] = 1;
 }
@@ -128,6 +128,31 @@ function roadsNear(t, x, z, R, skip) {      // [{r, d, ux, uz, end}] nearest pie
   return out.sort((a, b) => a.d - b.d);
 }
 function onRoad(t, x, z, m) { for (const q of roadsNear(t, x, z, 12, -1)) if (q.r.w >= 3.5 && q.d < q.r.w / 2 + m) return true; return false; }
+/* ---------- the road guard: nothing that stands may stand on a road. Plans are corrected with roadShift (moved to the verge, or dropped), and
+   sPut asks roadHit once more before anything is drawn, whoever put it there. The numbers are how far from the kerb each thing has to keep. */
+const GUARD = { stpalm: .5, ctree: .5, banyan: .9, pole: .2, polet: .2, lamp: .2, sig: .2, stop: .1, post: .3, vend: .4, bench: .4, rail: .15, bus: .3, mirror: .1, pcar: .75, shrub: .4, bougain: .4, rock: .5, hedge: .3, bwall: .15, fence: .1, mast: .3, board: .3, bike: .2, scoot: .3, plant: .2, nobori: .2, crate: .2, wc: 1.6, azuma: 2, fount: 1, picnic: .8, gym: .8, wtower: 1.5, mono: .5, kame: 1.5, haka: .6, swing: 1.2, slide: 1.2, hoop: .4, ishi: .1, net: .3 };
+const HITS = new Map();
+function pavedAt(x, z) { const S = NAHA.size, tx = Math.floor(x / S), tz = Math.floor(z / S), a = NAHA.tiles.get('naha:' + tx + '_' + tz); return !!(a && a.pav && a.pav[Math.min(383, Math.floor((z - tz * S) / 2)) * 384 + Math.min(383, Math.floor((x - tx * S) / 2))]); }      // Naha's surveyed streets, wall to wall
+function roadHit(x, z, m) {      // world spot: the road it stands on (or null). Looks across tile borders
+  const S = NAHA.size, tx = Math.floor(x / S), tz = Math.floor(z / S), lx = x - tx * S, lz = z - tz * S; let best = null, all = true;
+  for (let a = lx < 10 ? -1 : 0; a <= (lx > S - 10 ? 1 : 0); a++) for (let b = lz < 10 ? -1 : 0; b <= (lz > S - 10 ? 1 : 0); b++) {
+    const t = NAHA.tiles.get('pref:' + (tx + a) + '_' + (tz + b)); if (!t || t.state !== 3) { if (NAHA.sets.some((s) => s.dir === 'pref' && s.idx[(tx + a) + '_' + (tz + b)])) all = false; continue; } if (!t.roads) continue;
+    for (const q of roadsNear(t, lx - a * S, lz - b * S, 14, -1)) { if (q.r.w < 2.5) continue; const over = q.r.w / 2 + (q.r.w > 3 ? m : 0) - q.d; if (over > 0 && (!best || over > best.over)) { best = q; best.over = over; best.t = t; } }
+  }
+  roadHit.all = all; return best;
+}
+function roadFree(x, z, m) {      // the same question with a memory, for things drawn again and again
+  const k = Math.round(x * 4) * 4194304 + Math.round(z * 4), v = HITS.get(k); if (v !== undefined) return v; const r = !roadHit(x, z, m) && !WET.has(pkey(x, z)); if (roadHit.all) { if (HITS.size > 60000) HITS.clear(); HITS.set(k, r); } return r;
+}
+function roadShift(x, z, m) {      // the nearest free spot beside the road, or null if there is none close by
+  const h = roadHit(x, z, m); if (!h) return [x, z]; const S = NAHA.size, r = h.r, p = r.pts, X = x - h.t.tx * S, Z = z - h.t.tz * S, side = (() => { let b = 1e9, s = 1; for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], u = clamp(((X - p[i]) * dx + (Z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = Math.hypot(p[i] + dx * u - X, p[i + 1] + dz * u - Z); if (d < b) { b = d; s = (X - p[i]) * -h.uz + (Z - p[i + 1]) * h.ux >= 0 ? 1 : -1; } } return s; })();
+  for (const s of [side, -side]) { const d = s === side ? h.over + .1 : r.w + 2 * m - h.over + .1; for (const e of [0, .8, 1.8]) { const nx = x - h.uz * s * (d + e), nz = z + h.ux * s * (d + e); if (!roadHit(nx, nz, m) && !nahaBlocked(nx, nz, -50)) return [nx, nz, s]; } } return null;
+}
+function guardPlan(t, P_) {
+  const X0 = t.tx * NAHA.size, Z0 = t.tz * NAHA.size, MOVE = new Set(['lamp', 'sig', 'stop', 'post', 'vend', 'bench', 'bus', 'mirror', 'pole', 'polet', 'board']);
+  const fix = (e, k, mv) => { const m = GUARD[k]; if (m === undefined) return true; if (mv) { const q = roadShift(X0 + e.x, Z0 + e.z, m); if (!q) return false; e.x = q[0] - X0; e.z = q[1] - Z0; return true; } return !roadHit(X0 + e.x, Z0 + e.z, m); };
+  P_.trees = P_.trees.filter((e) => fix(e, e.k, !e.wild)); P_.items = P_.items.filter((e) => fix(e, e.k, MOVE.has(e.k))); P_.sig = P_.sig.filter((e) => fix(e, 'sig', 1)); for (const e of P_.poles) if (e.y !== -99 && !fix(e, 'pole', 1)) e.y = -99;
+}
 function streetPlan(t) {      // once per tile: where everything along its roads belongs. Tile coordinates, heights filled in when you come near
   const S = NAHA.size, P_ = { poles: [], items: [], paint: [], marks: [], sig: [], trees: [], kerb: [] }, H = (x, z, s) => hash(Math.round(x * 2) + t.tx * 1537, Math.round(z * 2) + t.tz * 1537, s), inT = (x, z) => x >= 0 && z >= 0 && x < S && z < S, add = (k, x, z, rot, tint) => { if (inT(x, z)) P_.items.push({ k, x, z, rot, tint }); };
   const roads = t.roads || [];
@@ -170,7 +195,7 @@ function streetPlan(t) {      // once per tile: where everything along its roads
   const open = []; for (const s of P_.sig) { take(s.x, s.z); open.push([s.x, s.z, 5]); } for (const e of P_.paint) if (e[5] === .45) open.push([e[0], e[1], 5.5]);
   const rank = { bus: 0, lamp: 1, stop: 2, ishi: 2, post: 3, vend: 3, mirror: 4, bench: 5 }, rails = P_.items.filter((e) => e.k === 'rail'), rest = P_.items.filter((e) => e.k !== 'rail').sort((a, b) => (rank[a.k] || 6) - (rank[b.k] || 6)).filter((e) => { if (e.k !== 'bike' && taken(e.x, e.z, 1.15)) return false; take(e.x, e.z); if (e.k === 'bus') open.push([e.x, e.z, 6]); return true; });
   P_.poles.forEach((e) => { if (taken(e.x, e.z, 1.1)) e.y = -99; else take(e.x, e.z); }); P_.trees = P_.trees.filter((e) => !taken(e.x, e.z, 1.6) && !markCovers(t.tx * S + e.x, t.tz * S + e.z)); const near = (x, z) => open.some((o) => Math.abs(o[0] - x) < o[2] && Math.hypot(o[0] - x, o[1] - z) < o[2]);
-  P_.items = rest.concat(rails.filter((e) => !near(e.x, e.z))); P_.kerb = P_.kerb.filter((e) => !open.some((o) => o[2] === 5.5 && Math.hypot(o[0] - e[0], o[1] - e[1]) < 4)); landPlan(t, P_); townTrees(t, P_); if (t.doors) for (const d of t.doors) doorClear(P_, d[0], d[1]); return P_;
+  P_.items = rest.concat(rails.filter((e) => !near(e.x, e.z))); P_.kerb = P_.kerb.filter((e) => !open.some((o) => o[2] === 5.5 && Math.hypot(o[0] - e[0], o[1] - e[1]) < 4)); landPlan(t, P_); townTrees(t, P_); guardPlan(t, P_); if (t.doors) for (const d of t.doors) doorClear(P_, d[0], d[1]); return P_;
 }
 const LEAF = [[.24, .55, .30], [.33, .64, .32], [.20, .48, .34], [.42, .68, .30], [.28, .58, .24]];
 

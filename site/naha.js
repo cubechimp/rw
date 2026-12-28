@@ -152,14 +152,14 @@ function buildNahaTile(t) {
     let cx = 0, cz = 0, ar = 0, a0 = 1e9, a1 = -1e9, c0 = 1e9, c1 = -1e9;
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; cx += xs[i]; cz += zs[i]; ar += xs[i] * zs[j] - xs[j] * zs[i]; if (xs[i] < a0) a0 = xs[i]; if (xs[i] > a1) a1 = xs[i]; if (zs[i] < c0) c0 = zs[i]; if (zs[i] > c1) c1 = zs[i]; }
     cx /= n; cz /= n; const gone = t.set === 'naha' && TOWN.roofs.has(t.key + ':' + bi) || markClearsB(xs, zs, n, cx, cz, x0, z0); if (gone) { n = 4; h = 2; fl &= 4; xs = Float32Array.of(cx - 1, cx + 1, cx + 1, cx - 1); zs = Float32Array.of(cz - 1, cz - 1, cz + 1, cz + 1); a0 = cx - 1; a1 = cx + 1; c0 = cz - 1; c1 = cz + 1; ar = 1; } const kb = gone ? null : landB(t.land, xs, zs, n); if (kb && t.set === 'pref' && kb[2] > 2.4) h = kb[2];      // a landmark of its own stands here: keep the entry, bury the block
-    const has2 = fl & 3, gen = fl & 8, g = heightAt(x0 + cx, z0 + cz) - (gone ? 60 : 0), y0 = g - 2.5, top = g + h, O = has2 ? Bq : A, sg = ar > 0 ? 1 : -1;
+    const tiled = !gone && h < 9.5 && tileTown(x0 + cx, z0 + cz), has2 = tiled ? 0 : fl & 3, gen = fl & 8, g = heightAt(x0 + cx, z0 + cz) - (gone ? 60 : 0), y0 = g - 2.5, top = g + h, O = has2 ? Bq : A, sg = ar > 0 ? 1 : -1;
     // Neighbours in the data often overlap by a few centimetres, which makes their walls and roofs flicker. Draw every building a little
     // inside its outline and a little taller or shorter, by an amount of its own, so no two surfaces ever share a plane.
     const ins = .03 + hash(t.tx * 131 + bi, t.tz * 17 + n, 57) * .14, y1 = top + hash(t.tx * 53 + bi, t.tz * 29, 58) * .24, rx = new Float32Array(n), rz = new Float32Array(n);
     for (let i = 0; i < n; i++) { const dx = xs[i] - cx, dz = zs[i] - cz, k = Math.max(.6, 1 - ins / (Math.hypot(dx, dz) || 1)); rx[i] = cx + dx * k; rz[i] = cz + dz * k; }
-    const box = obb(xs, zs, n), F = { xs, zs, n, a0, a1, c0, c1, top, gen, gone, g, h, cx, cz, ins, has2, box }; let use = !gen && look ? look[bi * 3 + 2] || 0 : 0; const seen = []; if (use < 3 || use > 13) use = 0;
+    const box = obb(xs, zs, n), F = { tiled, xs, zs, n, a0, a1, c0, c1, top, gen, gone, g, h, cx, cz, ins, has2, box }; let use = !gen && look ? look[bi * 3 + 2] || 0 : 0; const seen = []; if (use < 3 || use > 13) use = 0;
     if (!gen) for (let c = clamp(Math.floor(c0 / 16), 0, 47); c <= clamp(Math.floor(c1 / 16), 0, 47); c++) for (let a = clamp(Math.floor(a0 / 16), 0, 47); a <= clamp(Math.floor(a1 / 16), 0, 47); a++) for (const q of shops.get(c * 48 + a) || []) if (nahaPip(F, q[0] - x0, q[1] - z0)) { seen.push(q); const u = useOf(q[3]); if (u && (!use || u === 13 || u === 5)) use = u; }
-    if (kb && kb[4] && !use) use = kb[4]; const ar_ = landArch(archOf(t, bi, box, h, use, !gen && look ? roofPhoto(look[bi * 3] << 8 | look[bi * 3 + 1]) : null, atr ? atr[bi * 5 + 2] : 0, has2), kb, h, box, has2), col = ar_.wall, roof = ar_.top; F.fam = ar_.fam; F.lift = ar_.lift; F.wall = col; F.roof = roof; F.use = use; F.biz = seen.length ? seen : null;
+    if (kb && kb[4] && !use) use = kb[4]; const ar_ = landArch(archOf(t, bi, box, h, use, !gen && look ? roofPhoto(look[bi * 3] << 8 | look[bi * 3 + 1]) : null, atr ? atr[bi * 5 + 2] : 0, has2), kb, h, box, has2), tl_ = tiled && (ar_.fam = FAM.TILE, ar_.lift = 0, ar_.wall = [[.93, .9, .82], [.86, .8, .68], [.96, .95, .92]][bi % 3], ar_.top = [.76, .36, .22]), col = ar_.wall, roof = ar_.top; F.fam = ar_.fam; F.lift = ar_.lift; F.wall = col; F.roof = roof; F.use = use; F.biz = seen.length ? seen : null;
     const pitched = !has2 && box.fill > .72 && (F.fam === FAM.TILE || (F.fam === FAM.SHEET && box.hw < 24)), yb = F.lift ? g + F.lift : y0, yr = pitched ? y1 : y1 - (h > 7 ? .7 : h > 3.6 ? .38 : 0);      // flat roofs sit a little below the wall tops, which makes a parapet
     gr.push(g); hs.push(h); est.push(fl & 12); cen.push(cx, cz); (has2 ? sB : sA).push(O.p.length / 3, bi); foot.push(F); bi++;
     for (let i = 0; i < n; i++) {
@@ -182,7 +182,7 @@ function buildNahaTile(t) {
     while (q < v.length) { const w = v[q++], m = v[q++], pts = new Float32Array(m * 2); let x = 0, z = 0; for (let i = 0; i < m; i++) { x += v[q++]; z += v[q++]; pts[i * 2] = x / 2; pts[i * 2 + 1] = z / 2; } L.push({ w, pts }); } if (!t.data.r) t.roads = L;
     const draw = (o, w, col) => { const p = o.pts; c.strokeStyle = col; c.lineWidth = Math.max(1.8, w * RK); c.beginPath(); c.moveTo(p[0] * RK, p[1] * RK); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i] * RK, p[i + 1] * RK); c.stroke(); }, RED = '#f00', GRN = '#0f0';
     if (t.data.r) {
-      const im = document.createElement('canvas'); im.width = im.height = S; const ic = im.getContext('2d'), D = ic.createImageData(S, S), r = t.data.r; let o = 0, on = 0; for (let i = 0; i < r.length; i++) { if (on) for (let k = o; k < o + r[i]; k++) { D.data[k * 4 + 1] = 255; D.data[k * 4 + 3] = 255; } o += r[i]; on ^= 1; } ic.putImageData(D, 0, 0); c.drawImage(im, 0, 0, RN, RN);
+      const im = document.createElement('canvas'); im.width = im.height = S; const ic = im.getContext('2d'), D = ic.createImageData(S, S), r = t.data.r; let o = 0, on = 0; for (let i = 0; i < r.length; i++) { if (on) for (let k = o; k < o + r[i]; k++) { D.data[k * 4 + 1] = 255; D.data[k * 4 + 3] = 255; } o += r[i]; on ^= 1; } ic.putImageData(D, 0, 0); { const V = t.pav = new Uint8Array(384 * 384); for (let j = 0; j < 384; j++) for (let i = 0; i < 384; i++) V[j * 384 + i] = D.data[(j * 2 * S + i * 2) * 4 + 1] ? 1 : 0; } c.drawImage(im, 0, 0, RN, RN);
       c.globalCompositeOperation = 'source-atop'; for (const o of L) if (o.w > 3 && o.w < 8) draw(o, o.w + 5, RED); for (const o of L) if (o.w >= 8) draw(o, o.w + 9, GRN); c.globalCompositeOperation = 'source-over';
     } else { for (const o of L) if (o.w <= 3) draw(o, o.w + 1, GRN); for (const o of L) if (o.w > 3) draw(o, o.w + (o.w >= 8 ? 5.4 : .9), GRN); }
     for (const o of L) if (o.w > 3) draw(o, o.w, RED); c.globalCompositeOperation = 'destination-over'; c.fillStyle = '#000'; c.fillRect(0, 0, RN, RN);
@@ -233,7 +233,7 @@ function buildNahaTile(t) {
     for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) { const ch = nearChunks.get((t.tx * 2 + a) + ',' + (t.tz * 2 + c)); if (ch && ch.mesh && (t.set === 'naha' || ch.mesh.material === nearMat)) ch.mesh.material = t.mat; }
   }
   if (!(t.set === 'pref' && NAHA.sets[0].idx[t.key])) t.pond = pondMesh(t);
-  t.clq = 0; t.infra = t.data.u || null; t.data = null; t.state = 3;
+  t.clq = 0; t.infra = t.data.u || null; t.data = null; t.state = 3; if (t.set === 'pref') instDirty = true;
 }
 function nahaPip(f, x, z) { let inside = false; const xs = f.xs, zs = f.zs; for (let i = 0, j = f.n - 1; i < f.n; j = i++) if ((zs[i] > z) !== (zs[j] > z) && x < (xs[j] - xs[i]) * (z - zs[i]) / (zs[j] - zs[i]) + xs[i]) inside = !inside; return inside; }
 /* is this spot inside a building, below its roof? */
@@ -250,7 +250,7 @@ function nahaBlocked(x, z, y, blocksOnly) {      // blocksOnly leaves out the la
 function buildNahaLod2(t) {
   const O = { p: [], n: [], c: [], i: [], w: [] }, s2 = [];
   for (const e of t.m2) {
-    if (t.foot[e.i] && t.foot[e.i].gone) continue;
+    if (t.foot[e.i] && (t.foot[e.i].gone || t.foot[e.i].tiled)) continue;
     const v0 = O.p.length / 3; s2.push(v0, e.i);
     const fi = e.i, f = t.foot[fi], g = t.ground[fi], h = t.heights[fi], v = e.v, pal = f && f.wall || N_PAL[fi % N_PAL.length], groups = [], ups = [];
     for (const pl of e.p) {
@@ -298,8 +298,8 @@ function clutterStep(t) {
   while (t.clq < t.foot.length && performance.now() - t0 < 3) { const i = t.clq++, f = t.foot[i]; if (f.yr === undefined || f.has2) continue; roofClutter(t.clB[clamp(Math.floor(f.cz / C), 0, N - 1) * N + clamp(Math.floor(f.cx / C), 0, N - 1)], t, i, () => f.yr, 0); }
   if (t.clq >= t.foot.length) { t.cl = []; t.clB.forEach((B, k) => { if (!B.p.length) return; const m = nMesh(nGeo(B), t); m.visible = false; m.userData.at = [(t.tx + (k % N + .5) / N) * NAHA.size, (t.tz + (Math.floor(k / N) + .5) / N) * NAHA.size]; t.cl.push(m); }); t.clB = null; t.clq = -1; }
 }
-function dropNahaTile(t) { for (const m of [t.meshA, t.meshB, t.mesh2, ...(t.cl || [])]) if (m) { scene.remove(m); m.geometry.dispose(); } if (t.tex) t.tex.dispose(); if (t.cover) t.cover.dispose(); if (t.landT) t.landT.dispose(); if (t.pond) { scene.remove(t.pond); t.pond.geometry.dispose(); } if (t.mat) t.mat.dispose(); if (t.labels) for (const l of t.labels) { scene.remove(l); l.material.map.dispose(); l.material.dispose(); } if (t.pois) for (const q of t.pois) if (q.sp) { scene.remove(q.sp); q.sp.material.map.dispose(); q.sp.material.dispose(); q.sp = null; } }
-function syncNaha() { for (const t of NAHA.tiles.values()) { for (const m of [t.meshA, t.meshB, t.mesh2, ...(t.cl || [])]) if (m) { m.position.set(t.tx * NAHA.size - OX, 0, t.tz * NAHA.size - OZ); m.updateMatrix(); } if (t.pond) { t.pond.position.set(t.tx * NAHA.size - OX, 0, t.tz * NAHA.size - OZ); t.pond.updateMatrix(); } if (t.mat) t.mat.uniforms.uRoadRect.value.set(t.tx * NAHA.size - OX, t.tz * NAHA.size - OZ, NAHA.size); } NAHA.poiT = 0; }
+function dropNahaTile(t) { dropStream(t); for (const m of [t.meshA, t.meshB, t.mesh2, ...(t.cl || [])]) if (m) { scene.remove(m); m.geometry.dispose(); } if (t.tex) t.tex.dispose(); if (t.cover) t.cover.dispose(); if (t.landT) t.landT.dispose(); if (t.pond) { scene.remove(t.pond); t.pond.geometry.dispose(); } if (t.mat) t.mat.dispose(); if (t.labels) for (const l of t.labels) { scene.remove(l); l.material.map.dispose(); l.material.dispose(); } if (t.pois) for (const q of t.pois) if (q.sp) { scene.remove(q.sp); q.sp.material.map.dispose(); q.sp.material.dispose(); q.sp = null; } }
+function syncNaha() { for (const t of NAHA.tiles.values()) { for (const m of t.stream || []) m.position.set(t.tx * NAHA.size - OX, 0, t.tz * NAHA.size - OZ); for (const m of [t.meshA, t.meshB, t.mesh2, ...(t.cl || [])]) if (m) { m.position.set(t.tx * NAHA.size - OX, 0, t.tz * NAHA.size - OZ); m.updateMatrix(); } if (t.pond) { t.pond.position.set(t.tx * NAHA.size - OX, 0, t.tz * NAHA.size - OZ); t.pond.updateMatrix(); } if (t.mat) t.mat.uniforms.uRoadRect.value.set(t.tx * NAHA.size - OX, t.tz * NAHA.size - OZ, NAHA.size); } NAHA.poiT = 0; }
 function dropPoi(q) { if (q.sp) { scene.remove(q.sp); q.sp.material.map.dispose(); q.sp.material.dispose(); q.sp = null; } }
 function updateNaha(px, pz, budget) {
   if (!NAHA.idx) return; const S = NAHA.size, R = U.uRing.value.z + 80, L2 = MOBILE ? 190 : 290; let built = 0, slow = 0;

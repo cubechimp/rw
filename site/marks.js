@@ -13,7 +13,9 @@ const markMat = (() => {
         else if(k==4){vec2 b=vec2(q.x/2.4,q.y/2.6),f=fract(b);float fr=max(step(f.x,.05),step(f.y,.07));vec3 gls=mix(vec3(.16,.36,.5),vec3(.55,.8,.92),clamp(.35+.5*vn(vec2(b.x*.35,b.y*.8)+cameraPosition.xz*.012),0.,1.));base=mix(gls,vec3(.93,.95,.96),fr*(1.-far*.6));gl=(1.-fr)*uNight*.7;if(gl>0.)base=mix(base,vec3(1.,.86,.55),uNight*.7);}
         else if(k==5){float a=fract(q.x/1.1);base*=mix(mix(.62,1.1,smoothstep(.1,.5,a)),.9,far);}
         else if(k==9){vec2 t=abs(fract(vL.xz/3.)-.5);base*=mix(.8,1.,smoothstep(.46,.49,max(t.x,t.y)));gl=.55;}
-        else if(k==10){vec2 b=vL.xz/vec2(.9,.45);b.x+=.5*mod(floor(b.y),2.);vec2 f=fract(b);float e=min(min(f.x,1.-f.x)*.9,min(f.y,1.-f.y)*.45);base*=mix((.9+.18*hsh(floor(b)))*mix(.74,1.,smoothstep(.01,.03,e)),.97,smoothstep(25.,90.,distance(cameraPosition,vW)));}
+        else if(k==10||k==16){vec2 b=vL.xz/vec2(.9,.45);b.x+=.5*mod(floor(b.y),2.);vec2 f=fract(b);float e=min(min(f.x,1.-f.x)*.9,min(f.y,1.-f.y)*.45);base*=mix((.9+.18*hsh(floor(b)))*mix(.74,1.,smoothstep(.01,.03,e)),.97,smoothstep(25.,90.,distance(cameraPosition,vW)));}
+        else if(k==15){vec2 p=vL.xz*.95,ip=floor(p),fp=fract(p);float d1=9.,d2=9.;vec2 id=ip;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 g=vec2(float(i),float(j)),o=vec2(hsh(ip+g),hsh(ip+g+37.))*.8+.1;vec2 r=g+o-fp;float d=dot(r,r);if(d<d1){d2=d1;d1=d;id=ip+g;}else if(d<d2)d2=d;}float e=sqrt(d2)-sqrt(d1);base*=mix((.84+.26*hsh(id+3.))*mix(.62,1.,smoothstep(.02,.09,e)),.95,smoothstep(30.,110.,distance(cameraPosition,vW)));}
+        if(k==16||k==17){float w=vn(vL.xz*.55);base*=mix(vec3(1.),vec3(1.25,.95,.62),uNight);gl=(k==16?.35+.45*w:.34)*uNight+(k==17?.32*(1.-uNight):0.);}
         else if(k==13){gl=.5+uNight*.9;}
         else if(k==14){vec2 t=abs(fract(vL.xz/1.3)-.5);base*=mix(1.,.9,smoothstep(.47,.49,max(t.x,t.y)));gl=.42*(1.-uNight*.7);}
         else if(k==7){base*=.93+.12*vn(vL.xz*.6);}
@@ -38,7 +40,7 @@ class Mk {
     this.quad(A, B, F, E, col, k); this.quad(B, C, G, F, col, k); this.quad(C, D, H, G, col, k); this.quad(D, A, E, H, col, k); this.quad(E, F, G, H, col, k);
   }
   cyl(x, y, z, r0, r1, h, col, k, s) { s = s || 10; for (let i = 0; i < s; i++) { const a = i / s * 6.2832, b = (i + 1) / s * 6.2832, A = this.v(x + Math.cos(a) * r0, y, z + Math.sin(a) * r0), B = this.v(x + Math.cos(b) * r0, y, z + Math.sin(b) * r0), C = this.v(x + Math.cos(b) * r1, y + h, z + Math.sin(b) * r1), D = this.v(x + Math.cos(a) * r1, y + h, z + Math.sin(a) * r1); this.quad(B, A, D, C, col, k); this.tri(D, this.v(x, y + h, z), C, col, k); } }
-  ball(x, y, z, r, col, sy) { const N = 8, M = 5; sy = sy || 1; const q = (i, j) => { const a = i / N * 6.2832, b = j / M * Math.PI; return this.v(x + Math.cos(a) * Math.sin(b) * r, y + Math.cos(b) * r * sy, z + Math.sin(a) * Math.sin(b) * r); }; for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) this.quad(q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1), col); }
+  ball(x, y, z, r, col, sy, g) { const N = 8, M = 5; sy = sy || 1; const q = (i, j) => { const a = i / N * 6.2832, b = j / M * Math.PI; return this.v(x + Math.cos(a) * Math.sin(b) * r, y + Math.cos(b) * r * sy, z + Math.sin(a) * Math.sin(b) * r); }; for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) this.quad(q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1), col, g); }
   prism(xs, zs, y0, y1, col, k, top, tk) {      // world outline, walls and lid
     const n = xs.length; let ar = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; ar += xs[i] * zs[j] - xs[j] * zs[i]; } const w = (i, y) => [xs[i] - this.ox, y, zs[i] - this.oz];
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (ar < 0) this.quad(w(i, y0), w(j, y0), w(j, y1), w(i, y1), col, k); else this.quad(w(j, y0), w(i, y0), w(i, y1), w(j, y1), col, k); }
@@ -94,7 +96,7 @@ function markBlocked(x, z, y) { for (const o of MARKS.solids) { if (y > o.y1 || 
 async function loadMarks() {
   let d; try { const r = await fetch('marks.json'); if (!r.ok) return; d = await r.json(); } catch (e) { return; }
   for (const g of d.g) for (const p of g.clear || []) { const [xs, zs] = isle(p); MARKS.clear.push({ p, a0: Math.min(...xs), a1: Math.max(...xs), b0: Math.min(...zs), b1: Math.max(...zs) }); }
-  for (const g of d.g) for (const q of g.b) if (q.p.length > 5 && !/arcade|avenue|boardwalk|plaza/.test(q.s)) { const [xs, zs] = isle(q.p); MARKS.foot.push({ p: q.p, a0: Math.min(...xs), a1: Math.max(...xs), b0: Math.min(...zs), b1: Math.max(...zs) }); }
+  for (const g of d.g) for (const q of g.b) if (q.p.length > 5 && !/arcade|avenue|boardwalk|plaza|yachimun|yokocho|cliff|approach|beachkit/.test(q.s)) { const [xs, zs] = isle(q.p); MARKS.foot.push({ p: q.p, a0: Math.min(...xs), a1: Math.max(...xs), b0: Math.min(...zs), b1: Math.max(...zs) }); }
   for (const a of d.air) {
     for (const t of a.t || []) { const [xs, zs] = isle(t.p); MARKS.clear.push({ p: t.p, a0: Math.min(...xs), a1: Math.max(...xs), b0: Math.min(...zs), b1: Math.max(...zs) }); }
     if (a.id === 'OKA') { const [xs, zs] = isle(a.t[0].p), x0 = Math.min(...xs) - 6, x1 = Math.max(...xs) + 19, z0 = Math.min(...zs) - 6, z1 = Math.max(...zs) + 6; MARKS.clear.push({ p: [x0, z0, x1, z0, x1, z1, x0, z1], a0: x0, a1: x1, b0: z0, b1: z1 }); }
@@ -105,7 +107,7 @@ async function loadMarks() {
     if (a.id !== 'DNA') for (const r of a.tw) for (let i = 1; i + 3 < r.length; i += 2) { const dx = r[i + 2] - r[i], dz = r[i + 3] - r[i + 1], l = Math.hypot(dx, dz); if (l > 1) pad(r[i] + dx / 2, r[i + 1] + dz / 2, dx / l, dz / l, l / 2 + 8, r[0] / 2 + 8, 40); }
     for (const p of P_) addPad(p); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of P_) { x0 = Math.min(x0, p.x - p.hx); x1 = Math.max(x1, p.x + p.hx); z0 = Math.min(z0, p.z - p.hx); z1 = Math.max(z1, p.z + p.hx); } a.c = [(x0 + x1) / 2, (z0 + z1) / 2]; a.r = Math.hypot(x1 - x0, z1 - z0) / 2;
   }
-  for (const g of d.g) if (g.pad) { const [x, z, hx, hz, f] = g.pad; let s = 0, n = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { s += heightAt(x + i * hx / 2.5, z + j * hz / 2.5); n++; } addPad({ x, z, ux: 1, uz: 0, hx, hz, f, y: s / n + .4 }); }
+  for (const g of d.g) if (g.pad) { const [x, z, hx, hz, f] = g.pad; let s = 0, n = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { s += heightAt(x + i * hx / 2.5, z + j * hz / 2.5); n++; } addPad({ x, z, ux: 1, uz: 0, hx, hz, f, y: g.pad[5] || s / n + .4 }); }
   townLoad(d);
   for (const p of d.pins) MARKS.pins.push({ id: 'pin:' + p[1], kind: p[0], en: p[1], jp: p[2], x: p[3], z: p[4], pin: 1 });
   try { const r = await fetch('land/bridges.json'); if (r.ok) MARKS.br = (await r.json()).map((b, i) => { const X = b.p.filter((_, k) => k % 2 === 0), Z = b.p.filter((_, k) => k % 2); return Object.assign(b, { i, x: (Math.min(...X) + Math.max(...X)) / 2, z: (Math.min(...Z) + Math.max(...Z)) / 2, r: Math.hypot(Math.max(...X) - Math.min(...X), Math.max(...Z) - Math.min(...Z)) / 2 }); }); } catch (e) { /* no bridges */ }
@@ -329,7 +331,7 @@ function markNudge() {      // the buildings load after you land: step out of on
   if (P.fly || P.rail || INSIDE || !nahaBlocked(P.x, P.z, P.y + .5)) return; for (let i = 1; i < 400; i++) { const a = i * 2.4, r = Math.sqrt(i) * 2.2, x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r; if (heightAt(x, z) > .3 && !nahaBlocked(x, z, groundAt(x, z) + .5)) { P.x = x; P.z = z; P.y = groundAt(x, z); return; } }
 }
 function pinSpot(p) {
-  const own = { 'Depot Island': [450, -7345], 'Heiwa-dōri Arcade': [-6091, 3722], 'Makishi Public Market': [-6127, 3930] }[p.en]; if (own) return own;
+  const own = { 'Depot Island': [450, -7345], 'Heiwa-dōri Arcade': [-6091, 3722], 'Makishi Public Market': [-6127, 3930], 'Yachimun-dōri, Tsuboya': [-5852, 4098], 'Sakaemachi Market': [-5290, 3559], 'Naminoue Shrine': [-7863, 3342] }[p.en]; if (own) return own;
   if (p.br) { const q = p.br.p, dx = q[0] - q[2], dz = q[1] - q[3], l = Math.hypot(dx, dz) || 1; for (let r = 10; r < 160; r += 10) { const x = q[0] + dx / l * r, z = q[1] + dz / l * r; if (heightAt(x, z) > .8) return [x, z]; } }
   if (p.kind === 'air') { const s = doorSpot(MARKS.d.air.find((a) => a.en === p.en)); if (s) return s; }      // somewhere dry and open to stand near a place on the map
   let best = null; for (let i = 0; i < 260; i++) { const a = i * 2.4, r = (p.kind === 'beach' ? 0 : 12) + Math.sqrt(i) * (p.kind === 'air' ? 13 : 7), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, h = heightAt(x, z); if (h < .35 || markClears(x, z) && p.en !== 'Shureimon Gate') continue; if (p.kind === 'beach' && h > 3) { best = best || [x, z]; continue; } return [x, z]; } return best || [p.x, p.z];

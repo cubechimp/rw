@@ -722,7 +722,8 @@ function rebuildInstances() {
     } else {
       for (const ch of nearChunks.values()) {
         const a = ch.inst[type], c = ch.tint[type], k = Math.min(a.length / 16, I.cap - n); if (k <= 0) continue;
-        for (let i = 0; i < k * 16; i++) M[n * 16 + i] = a[i]; for (let i = 0; i < k * 3; i++) Cc[n * 3 + i] = c[i]; n += k;
+        if (type !== 'palm' && type !== 'tree') { for (let i = 0; i < k * 16; i++) M[n * 16 + i] = a[i]; for (let i = 0; i < k * 3; i++) Cc[n * 3 + i] = c[i]; n += k; continue; }
+        for (let j = 0; j < k; j++) { const o = j * 16; if (!roadFree(a[o + 12] + OX, a[o + 14] + OZ, .5) || townPaved(a[o + 12] + OX, a[o + 14] + OZ)) continue; for (let i = 0; i < 16; i++) M[n * 16 + i] = a[o + i]; for (let i = 0; i < 3; i++) Cc[n * 3 + i] = c[j * 3 + i]; n++; }      // no wild tree in a road
       }
     }
     I.mesh.count = n; I.mesh.instanceMatrix.needsUpdate = true; I.mesh.instanceColor.needsUpdate = true;

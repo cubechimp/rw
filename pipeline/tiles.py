@@ -59,9 +59,11 @@ for k, e, o, inn in D['a']:
                 for w in polys(q):
                     if w.area < 4: continue
                     T[(tx, tz)]['a'].append((ORDER.index(c), -whole, [c, s, enc(list(w.exterior.coords)[:-1], tx, tz)] + [enc(list(i.coords)[:-1], tx, tz) for i in w.interiors if Polygon(i).area > 12]))
+hid = 0
 for k, e, f in D['l']:
     c = LN.get(k)
     if not c: continue
+    if c in (6, 7) and (e.get('tunnel', 'no') != 'no' or e.get('covered', 'no') != 'no' or str(e.get('layer', '0')).startswith('-')): hid += 1; continue      # underground: nothing to see
     r = dec(f)
     if len(r) < 2: continue
     try: h = float(re.sub('[^0-9.]', '', e.get('height', '')) or 0)

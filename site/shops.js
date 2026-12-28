@@ -170,7 +170,7 @@ function updateBoards() {
 }
 function shopsAtDoor() {      // restaurants whose door you are standing at
   const r = []; if (!NAHA.food) return r;
-  for (const q of NAHA.food) { if (!q.placed || q.fl !== undefined && Math.abs(q.fl - P.y) > 2.4 || q.fl === undefined && MARKS.ceil) continue; const d = Math.hypot(q.dx - P.x, q.dz - P.z); if (d < (q.fl === undefined ? 5.5 : 3)) { q.dr = d; r.push(q); } }
+  for (const q of NAHA.food) { if (!q.placed || q.fl !== undefined && Math.abs(q.fl - P.y) > 2.4 || q.fl === undefined && TOWN.inM) continue; const d = Math.hypot(q.dx - P.x, q.dz - P.z); if (d < (q.fl === undefined ? 5.5 : 3)) { q.dr = d; r.push(q); } }
   return r.sort((a, b) => a.dr - b.dr);
 }
 

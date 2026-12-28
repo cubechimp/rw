@@ -513,7 +513,7 @@ function frame(now) {
   applyMood(under);
   U.uRing.value.x = P.x - OX; U.uRing.value.y = P.z - OZ;
   water.position.set(P.x - OX, 0, P.z - OZ); deepPlane.position.x = P.x - OX; deepPlane.position.z = P.z - OZ; sky.position.copy(camera.position);
-  updatePlaces(tNow, P.x, P.z, S.stamps); updateMarks(P.x, P.z); updateTowns(dt); updateFish(tNow, P.x, P.z); updateRemotes(dt, tNow); bagStep(dt); breakerSpray(dt); updateParticles(dt);
+  updatePlaces(tNow, P.x, P.z, S.stamps); updateMarks(P.x, P.z); updateTowns(dt); updateStreams(); updateFish(tNow, P.x, P.z); updateRemotes(dt, tNow); bagStep(dt); breakerSpray(dt); updateParticles(dt);
   if (myBubble) { myBubbleT -= dt; myBubble.position.set(me.position.x, me.position.y + 3.6 * me.scale.y, me.position.z); myBubble.scale.set(3.2 * me.scale.y, .92 * me.scale.y, 1); if (myBubbleT <= 0) { myBubble.removeFromParent(); myBubble = null; } }
   if (started && !chill) updateHud(dt);
   if (!LOAD.on || frameCount % 5 === 0 || LOAD.ok > 2) renderer.render(INSIDE ? inScene : scene, camera);
