@@ -33,5 +33,5 @@ Online play (seeing other players) only works in the Claude-hosted preview; the 
 
 | What | Source | Script |
 |---|---|---|
-| Parks, fields, courts, walls, trees, convenience stores, bridges, building detail, landmarks | © OpenStreetMap contributors (ODbL) | `pipeline/landmarks.py`, `marks.py`, `land.py`, `bldg.py`, `tiles.py` |
+| Parks, fields, courts, walls, trees, convenience stores, bridges, building detail, landmarks | © OpenStreetMap contributors (ODbL) | `pipeline/landmarks.py`, `marks.py`, `land.py`, `bldg.py`, `tiles.py`, `towns.py` (run after `marks.py`) |
 | Ground heights | 国土地理院 標高タイル (dem_png) を加工して作成 | `pipeline/dem.py`, `tiles.py` |

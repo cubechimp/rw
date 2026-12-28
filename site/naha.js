@@ -151,7 +151,7 @@ function buildNahaTile(t) {
   const emit = (xs, zs, n, h, fl) => {
     let cx = 0, cz = 0, ar = 0, a0 = 1e9, a1 = -1e9, c0 = 1e9, c1 = -1e9;
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; cx += xs[i]; cz += zs[i]; ar += xs[i] * zs[j] - xs[j] * zs[i]; if (xs[i] < a0) a0 = xs[i]; if (xs[i] > a1) a1 = xs[i]; if (zs[i] < c0) c0 = zs[i]; if (zs[i] > c1) c1 = zs[i]; }
-    cx /= n; cz /= n; const gone = markClearsB(xs, zs, n, cx, cz, x0, z0); if (gone) { n = 4; h = 2; fl &= 4; xs = Float32Array.of(cx - 1, cx + 1, cx + 1, cx - 1); zs = Float32Array.of(cz - 1, cz - 1, cz + 1, cz + 1); a0 = cx - 1; a1 = cx + 1; c0 = cz - 1; c1 = cz + 1; ar = 1; } const kb = gone ? null : landB(t.land, xs, zs, n); if (kb && t.set === 'pref' && kb[2] > 2.4) h = kb[2];      // a landmark of its own stands here: keep the entry, bury the block
+    cx /= n; cz /= n; const gone = t.set === 'naha' && TOWN.roofs.has(t.key + ':' + bi) || markClearsB(xs, zs, n, cx, cz, x0, z0); if (gone) { n = 4; h = 2; fl &= 4; xs = Float32Array.of(cx - 1, cx + 1, cx + 1, cx - 1); zs = Float32Array.of(cz - 1, cz - 1, cz + 1, cz + 1); a0 = cx - 1; a1 = cx + 1; c0 = cz - 1; c1 = cz + 1; ar = 1; } const kb = gone ? null : landB(t.land, xs, zs, n); if (kb && t.set === 'pref' && kb[2] > 2.4) h = kb[2];      // a landmark of its own stands here: keep the entry, bury the block
     const has2 = fl & 3, gen = fl & 8, g = heightAt(x0 + cx, z0 + cz) - (gone ? 60 : 0), y0 = g - 2.5, top = g + h, O = has2 ? Bq : A, sg = ar > 0 ? 1 : -1;
     // Neighbours in the data often overlap by a few centimetres, which makes their walls and roofs flicker. Draw every building a little
     // inside its outline and a little taller or shorter, by an amount of its own, so no two surfaces ever share a plane.
@@ -218,7 +218,7 @@ function buildNahaTile(t) {
   t.pois = (t.data.p || []).map((q) => ({ t, x: q[0], z: q[1], id: (Math.imul(q[0], 73856093) ^ Math.imul(q[1], 19349663) ^ String(q[2]).length) >>> 0, full: String(q[2]), name: String(q[2]).slice(0, 28), cat: catWords(q[3]), fine: q[6] || '', web: q[7] || '',
     addr: String(q[4] || '').replace(/\s*〒\s*$/, ''), tel: String(q[5] || ''), sp: null }));
   for (let i = 0; i < t.pois.length; i++) { const q = t.pois[i], k = kitchenOf(q.full, String((t.data.p[i] || [])[3] || ''), q.fine); q.kind = k[0]; q.chain = k[1]; if (q.kind && q.kind !== 'arcade') q.cat = SHOP[q.kind].label.split(' ')[0].toLowerCase(); }      // shops, restaurants and other named places
-  if (t.set === 'pref') konbiniPois(t);
+  if (t.set === 'pref') { konbiniPois(t); townPois(t); }
   t.foot = foot; t.cg = cg;
   for (const [O, s] of [[A, sA], [Bq, sB]]) for (let q = 0; q < s.length; q += 2) {      // now that neighbours are known: tell every wall its bays and storeys
     const v0 = s[q], fi = s[q + 1], f = foot[fi], end = q + 2 < s.length ? s[q + 2] : O.p.length / 3; nahaWalls1(t, fi);
@@ -327,7 +327,7 @@ function updateNaha(px, pz, budget) {
   const PR = MOBILE ? 55 : 70, PN_ = MOBILE ? 14 : 24;      // business signs only show when you are right there
   if (!(NAHA.poiT-- > 0)) {
     NAHA.poiT = 18; const c = [], food = [], KR = MOBILE ? 240 : 330;
-    for (const t of NAHA.tiles.values()) if (t.pois) for (const q of t.pois) { q.dd = Math.hypot(q.x - px, q.z - pz); if (q.dd < PR) c.push(q); else dropPoi(q); if (q.kind && q.dd < KR) food.push(q); }
+    for (const t of NAHA.tiles.values()) if (t.pois) for (const q of t.pois) { q.dd = Math.hypot(q.x - px, q.z - pz); if (q.dd < PR && !q.mute) c.push(q); else dropPoi(q); if (q.kind && q.dd < KR) food.push(q); }
     c.sort((a, b) => a.dd - b.dd);
     c.forEach((q, i) => { if (i >= PN_) dropPoi(q); else if (!q.sp) { q.sp = textSprite(q.cat ? [q.name, q.cat] : [q.name], { w: 384, h: q.cat ? 96 : 72, stroke: q.kind ? '#ff4fa3' : '#19c8ff' }); q.sp.userData.q = q; if (q.lx === undefined) q.y = heightAt(q.x, q.z) + 4.2; scene.add(q.sp); } });
     NAHA.poiShown = c.slice(0, PN_); updateShops(food);

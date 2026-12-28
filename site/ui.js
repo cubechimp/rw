@@ -164,6 +164,7 @@ function currentAction() {
   if (P.rail) return railAction();
   if (P.tow) return { label: 'Beach', fn: () => endTow('done') };
   if (P.fly) return { label: P.landing ? 'Climb again' : 'Land the plane', fn: toggleFly };
+  const tw = townAction(); if (tw) return tw;
   if (P.mode === 'land' && P.speed < 16 * PS) {      // at a restaurant door
     const d = shopsAtDoor();
     if (d.length === 1 || (d.length > 1 && d[1].dr - d[0].dr > 1.2)) return { label: 'Go into ' + (d[0].name.length > 18 ? d[0].name.slice(0, 17) + '…' : d[0].name), fn: () => enterShop(d[0]) };
@@ -294,6 +295,7 @@ function updateCamera(dt) {
   const tx = P.x - OX, ty = P.y + (P.diving ? .4 : 2.1) * PS, tz = P.z - OZ, cp = Math.cos(pitch);
   let cx = tx - Math.sin(cam.yaw) * dist * cp, cz = tz + Math.cos(cam.yaw) * dist * cp, cy = ty + dist * Math.sin(pitch) + .4;
   if (MARKS.solids.length && started && !P.fly && !P.diving) { const f = markSight(P.x, ty, P.z, cx + OX, cy, cz + OZ); cam.clear = f < (cam.clear || 1) ? f : lerp(cam.clear || 1, f, Math.min(1, dt * 4)); cx = lerp(tx, cx, cam.clear); cy = lerp(ty, cy, cam.clear); cz = lerp(tz, cz, cam.clear); const hid = cam.clear * dist < 1.5; if (hid !== !!cam.hid) { cam.hid = hid; me.visible = !hid; } } else if (cam.hid) { cam.hid = false; me.visible = true; }
+  if (MARKS.ceil && !P.fly) cy = Math.min(cy, MARKS.ceil);
   const g = groundAt(cx + OX, cz + OZ);
   if (P.diving) cy = Math.min(Math.max(cy, g + .5), -.45); else cy = Math.max(cy, Math.max(g, 0) + 1.1);
   camera.position.set(cx, cy, cz); camera.lookAt(tx, ty, tz);
@@ -511,7 +513,7 @@ function frame(now) {
   applyMood(under);
   U.uRing.value.x = P.x - OX; U.uRing.value.y = P.z - OZ;
   water.position.set(P.x - OX, 0, P.z - OZ); deepPlane.position.x = P.x - OX; deepPlane.position.z = P.z - OZ; sky.position.copy(camera.position);
-  updatePlaces(tNow, P.x, P.z, S.stamps); updateMarks(P.x, P.z); updateFish(tNow, P.x, P.z); updateRemotes(dt, tNow); bagStep(dt); breakerSpray(dt); updateParticles(dt);
+  updatePlaces(tNow, P.x, P.z, S.stamps); updateMarks(P.x, P.z); updateTowns(dt); updateFish(tNow, P.x, P.z); updateRemotes(dt, tNow); bagStep(dt); breakerSpray(dt); updateParticles(dt);
   if (myBubble) { myBubbleT -= dt; myBubble.position.set(me.position.x, me.position.y + 3.6 * me.scale.y, me.position.z); myBubble.scale.set(3.2 * me.scale.y, .92 * me.scale.y, 1); if (myBubbleT <= 0) { myBubble.removeFromParent(); myBubble = null; } }
   if (started && !chill) updateHud(dt);
   if (!LOAD.on || frameCount % 5 === 0 || LOAD.ok > 2) renderer.render(INSIDE ? inScene : scene, camera);

@@ -3,7 +3,7 @@ const SOLID = { list: [], shape: new Map(), x: 1e9, z: 1e9, t: 0, ox: 0, oz: 0 }
 const SOFT = new Set(['orb', 'fish', 'grass', 'bloom', 'car', 'ped', 'hut', 's_awn', 's_sign', 's_mark', 's_paint', 's_kerb', 's_wire', 's_lens', 's_shut', 's_rib', 's_mull', 's_sch', 's_kon', 's_hana', 's_win', 's_balc', 's_shrub', 's_bougain', 's_cane', 's_pine', 's_veg', 's_stair', 's_gym', 's_azuma', 's_backstop', 's_mangro', 's_tnet', 's_goal']);
 function solidShape(name) {
   if (SOLID.shape.has(name)) return SOLID.shape.get(name); let r = null;
-  if (!SOFT.has(name) && !name.startsWith('shop_')) {
+  if (!SOFT.has(name) && !name.startsWith('shop_') && name !== 'lane_shut' && name !== 'lane_win' && name !== 'lane_tees') {
     const p = INST[name].mesh.geometry.attributes.position; let x0 = 9e9, x1 = -9e9, z0 = 9e9, z1 = -9e9, y1 = -9e9, n = 0;
     for (let i = 0; i < p.count; i++) { const y = p.getY(i); y1 = Math.max(y1, y); if (y > 1.4) continue; const x = p.getX(i), z = p.getZ(i); n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     if (n > 2 && y1 > .35) { const hx = (x1 - x0) / 2, hz = (z1 - z0) / 2; r = { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, hx, hz, top: y1, round: Math.max(hx, hz) < .75 && Math.min(hx, hz) > Math.max(hx, hz) * .7 }; }

@@ -123,7 +123,7 @@ function drumSfx(when, f) {
 }
 function useItem() {
   if (!started || modalOpen || chill || P.diving || P.fly) return; const e = bagState().eq, h = e.hand; if (!h || (P.use && tNow - P.useAt < USE_DUR[P.use])) return;
-  const food = h.startsWith('food:'); if (!food && !ITEMS[h]) return;
+  const food = h.startsWith('food:'); if (!food && !ITEMS[h]) return; if (food) { const ne = NOEAT(h.slice(5)); if (ne) { const f = DATA.foods[h.slice(5)]; toast(f[1] + ' ' + f[0], ne === 'raw' ? 'Raw. Take it upstairs at Makishi market and have it cooked.' : f[3]); return; } }
   P.use = food ? 1 : ITEMS[h].use; P.useAt = tNow; P.useStamp = Date.now(); P.useItem = h;
   if (h === 'paranku') [0, .3, .6, .75, .9, 1.5, 1.8].forEach((w, i) => drumSfx(w, i % 3 === 2 ? 240 : 190));
   else if (h === 'sanshin' && AC) [0, 2, 4, 3, 5, 4, 2].forEach((n, i) => pluck(n, .4, AC.currentTime + i * .3));
@@ -144,7 +144,7 @@ function bagStep(dt) {      // every frame: wear what is equipped, play out what
   }
   bubStep(dt, tNow);
   const b = $('#bUse'), h = S.eq.hand, show = !!h && started && !chill && !P.fly && !P.diving; if (b.hidden === show) b.hidden = !show;
-  if (show) { const food = h.startsWith('food:'), f = food ? DATA.foods[h.slice(5)] : null, lab = food ? (f ? 'Eat ' + f[0] : 'Eat') : ITEMS[h] ? ITEMS[h].verb + ' ' + ITEMS[h].ic : ''; if (b.textContent !== lab) b.textContent = lab; }
+  if (show) { const food = h.startsWith('food:'), f = food ? DATA.foods[h.slice(5)] : null, lab = food ? (f ? ({ raw: 'Raw ', keep: 'Admire ' }[NOEAT(h.slice(5))] || 'Eat ') + f[0] : 'Eat') : ITEMS[h] ? ITEMS[h].verb + ' ' + ITEMS[h].ic : ''; if (b.textContent !== lab) b.textContent = lab; }
 }
 function poseOpt(o) { o.emote = P.emoteAt !== undefined ? [P.emote, tNow - P.emoteAt] : null; o.use = P.use ? [P.use, tNow - P.useAt] : null; return o; }      // what the pose needs to know about your emote and your hands
 function bagGive(id, n) { bagState(); if (ITEMS[id]) { const had = !!S.own[id]; S.own[id] = 1; save(); return !had; } S.bag[id] = (S.bag[id] || 0) + (n || 1); save(); return true; }

@@ -34,6 +34,7 @@ const FOODICON = {
   pot(p, x, y, z) { p(gCyl(.56, .44, .38, 12), 0x3a3430, x, y - .1, z); p(gCyl(.5, .5, .05, 12), 0xe8642c, x, y + .1, z, 0, .3); for (const s of [-1, 1]) p(gBox(.2, .09, .2), 0x3a3430, x + s * .62, y, z); for (let i = 0; i < 4; i++) p(gSph(.11, 6, 5), [0xffffff, 0x58b947, 0xffffff, 0xffc21f][i], x - .27 + i * .18, y + .15, z + (i % 2 ? .14 : -.14)); for (const s of [-.16, .14]) p(gSph(.09, 6, 5), 0xffffff, x + s, y + .48 + s, z, [1, 1.7, 1], .5); },
   glass(p, x, y, z) { p(gCone(.42, .5, 12), 0x9fe8ff, x, y + .25, z, 0, .6, [Math.PI, 0, 0]); p(gCyl(.03, .03, .5, 5), 0xdff6ff, x, y - .2, z, 0, .5); p(gCyl(.24, .24, .04, 10), 0xdff6ff, x, y - .45, z, 0, .5); p(gSph(.1, 6, 5), 0x8fe01f, x + .18, y + .5, z, 0, .7); },
 };
+Object.assign(FOODICON, GOODSICON);
 function shopGeo(kind) { if (KONB[kind]) return konbiniGeo(kind);      // faces -z, the wall is at z = 0, 5 m wide. Built from the front recipe f: awning, entrance, sign shape, what hangs there
   const C = SHOP[kind], ps = [], [aw, ent, sg, ico] = (C.f || 'none door neon glass').split(' '), dk = 0x24304a, tr = C.trim, B = (w, h, d, c, x, y, z, o) => ps.push(part(gBox(w, h, d), c, Object.assign({ p: [x, y, z] }, o || {}))), icon = (g, c, x, y, z, s, glow, rr) => ps.push(part(g, c, { p: [x, y, z], s: s || [1, 1, 1], glow: glow || 0, r: rr || [0, 0, 0] }));
   B(5, 3.3, .14, C.wall, 0, 1.65, -.05); B(5, 2.6, .18, tr, 0, -.8, -.07);
@@ -87,7 +88,7 @@ const Y_AXIS = new T.Vector3(0, 1, 0);
 function shopTilesReady(q) { for (const set of NAHA.sets) { if (!set.idx[q.t.key]) continue; const tt = NAHA.tiles.get(set.dir + ':' + q.t.key); if (!tt || (tt.state !== 3 && tt.state !== -1)) return false; } return true; }
 /* find the wall this place's front goes on: the building its map point sits in, else the nearest wall, else its own little hut */
 function placeShop(q) {
-  const t = q.t, S = NAHA.size, lx = q.x - t.tx * S, lz = q.z - t.tz * S, opts = []; q.placed = 1; q.kit = 0; q.dx = q.x; q.dz = q.z; q.nh = 0;
+  const t = q.t, S = NAHA.size, lx = q.x - t.tx * S, lz = q.z - t.tz * S, opts = []; q.placed = 1; q.kit = 0; q.dx = q.x; q.dz = q.z; q.nh = 0; if (townShop(q)) return;
   if (heightAt(q.x, q.z) < .35) return;      // on a pier or the sand: just the sign
   const a0 = clamp(Math.floor((lx - 14) / 16), 0, 47), a1 = clamp(Math.floor((lx + 14) / 16), 0, 47), c0 = clamp(Math.floor((lz - 14) / 16), 0, 47), c1 = clamp(Math.floor((lz + 14) / 16), 0, 47);
   for (const set of NAHA.sets) {
@@ -106,7 +107,7 @@ function placeShop(q) {
       }
     }
   }
-  opts.sort((a, b) => a.s - b.s);
+  townWalls(t, lx, lz, opts); opts.sort((a, b) => a.s - b.s);
   const doors = t.doors || (t.doors = []), free = (x, z, r) => !doors.some((d) => Math.hypot(d[0] - x, d[1] - z) < r);
   const out = (o) => { let nx = o.uz, nz = -o.ux; if (nahaPip(o.f, o.px + nx * .4, o.pz + nz * .4)) { nx = -nx; nz = -nz; } return [nx, nz]; };
   for (let k = 0; k < Math.min(opts.length, 8); k++) {
@@ -169,7 +170,7 @@ function updateBoards() {
 }
 function shopsAtDoor() {      // restaurants whose door you are standing at
   const r = []; if (!NAHA.food) return r;
-  for (const q of NAHA.food) { if (!q.placed) continue; const d = Math.hypot(q.dx - P.x, q.dz - P.z); if (d < 5.5) { q.dr = d; r.push(q); } }
+  for (const q of NAHA.food) { if (!q.placed || q.fl !== undefined && Math.abs(q.fl - P.y) > 2.4 || q.fl === undefined && MARKS.ceil) continue; const d = Math.hypot(q.dx - P.x, q.dz - P.z); if (d < (q.fl === undefined ? 5.5 : 3)) { q.dr = d; r.push(q); } }
   return r.sort((a, b) => a.dr - b.dr);
 }
 
@@ -201,9 +202,9 @@ function bizRows(q) {
 const BIZ_SRC = 'Name, address and phone number are from Overture Maps open data, and can be out of date.';
 function openBiz(q) {      // tap a sign: the card for any shop, office, hotel or restaurant
   const K = q.kind && SHOP[q.kind];
-  openModal(el('div', null, el('h2', { id: 'mTitle' }, q.full, el('small', null, K ? K.label : q.cat || 'Place')), bizRows(q),
-    K && q.kind !== 'arcade' ? el('p', null, el('b', null, q.chain >= 0 ? 'Known for: ' : 'Typically here: '), shopMenu(q).slice(0, 4).map((d) => DATA.foods[d.id][1]).join(', ') + '.') : null, K && q.kind !== 'arcade' ? realMenu(q) : null,
-    K ? el('p', null, q.kind === 'arcade' ? 'Walk up to its door and you can go inside: a claw game and gachapon are waiting.' : 'Walk up to its door and you can go inside.') : null, el('p', { class: 'src' }, BIZ_SRC)));
+  openModal(el('div', null, el('h2', { id: 'mTitle' }, q.full, el('small', null, K ? K.label : q.cat || 'Place')), q.made ? null : bizRows(q),
+    K && q.kind !== 'arcade' ? el('p', null, el('b', null, q.chain >= 0 ? 'Known for: ' : 'Typically here: '), shopMenu(q).slice(0, 4).map((d) => DATA.foods[d.id][1]).join(', ') + '.') : null, K && q.kind !== 'arcade' && !K.goods ? realMenu(q) : null,
+    K ? el('p', null, q.kind === 'arcade' ? 'Walk up to its door and you can go inside: a claw game and gachapon are waiting.' : 'Walk up to its door and you can go inside.') : null, el('p', { class: 'src' }, q.made ? 'A made-up shop in a real street.' : BIZ_SRC)));
 }
 function shopMenu(q) {      // a chain's known items, else this kind of kitchen's dishes: the first two always, the rest by the shop
   if (q.chain >= 0) return CHAIN[q.chain][3]; const m = SHOP[q.kind].d || [], out = m.slice(0, 2), rest = m.slice(2); let s = q.id; while (out.length < 6 && rest.length) { s = (Math.imul(s, 1103515245) + 12345) >>> 0; out.push(rest.splice((s >>> 8) % rest.length, 1)[0]); } return out;
@@ -270,7 +271,7 @@ function roomGeo(kind, seed) {
   // counter along the back, with stools
   B(4.4, 1.0, .8, kind === 'cafe' ? 0xf1e4cf : kind === 'fast' ? 0xffffff : WOOD, [-1.6, .5, -1.9], { glow: .1 }); B(4.6, .08, 1.0, kind === 'bar' ? 0x1b1530 : 0xd9b98c, [-1.6, 1.04, -1.9], { glow: .12 }); B(4.4, .1, .82, C.a, [-1.6, .08, -1.9], { glow: .2 });
   blocks.push([-4.2, -2.6, .95, -1.2]);
-  for (let i = 0; i < 4; i++) { const x = -3.2 + i * 1.05; ps.push(part(gCyl(.27, .27, .1, 10), C.a, { p: [x, .64, -1.0], glow: .15 }), part(gCyl(.05, .08, .6, 6), dark, { p: [x, .3, -1.0] })); }
+  if (!C0.goods) for (let i = 0; i < 4; i++) { const x = -3.2 + i * 1.05; ps.push(part(gCyl(.27, .27, .1, 10), C.a, { p: [x, .64, -1.0], glow: .15 }), part(gCyl(.05, .08, .6, 6), dark, { p: [x, .3, -1.0] })); }
   blocks.push([-3.6, -1.3, .3, -.75]);
   // shelves of jars and bottles behind it
   for (const y of [1.95, 2.55]) { B(4.2, .07, .34, WOOD, [-1.6, y, -3.05]); for (let i = 0; i < 9; i++) { const c = [0x7fe9ff, 0xffe14a, 0xff7a59, 0x8fe01f, 0xffffff, 0xb07cff][Math.floor(r(i * 7 + y * 10) * 6)], h = .26 + r(i + y * 31) * .2; ps.push(part(gCyl(.09, .11, h, 7), c, { p: [-3.45 + i * .46, y + .04 + h / 2, -3.05], glow: kind === 'bar' ? .7 : .25 })); } }
@@ -290,9 +291,10 @@ function roomGeo(kind, seed) {
     blocks.push([x - 1.65, z - .85, x + 1.65, z + .85]);
   };
   if (cui === 'ramen') { B(.7, .95, 4.2, tr2, [2.9, .48, .2]); B(.9, .07, 4.3, 0xe9c48a, [2.9, .98, .2]); for (let i = 0; i < 5; i++) ps.push(part(gCyl(.24, .24, .1, 10), C.a, { p: [2.05, .62, -1.5 + i * .85], glow: .15 }), part(gCyl(.05, .08, .6, 6), dark, { p: [2.05, .3, -1.5 + i * .85] })); blocks.push([1.8, -1.95, 3.75, 2.35]); }      // a long counter facing the wall
-  else { table(2.45, -1.25); table(2.45, 1.15); }
+  else if (!C0.goods) { table(2.45, -1.25); table(2.45, 1.15); }
+  if (C0.goods) goodsRoom(cui, B, (g, c, x, y, z, s, glow, rr) => ps.push(part(g, c, { p: [x, y, z], s: s || [1, 1, 1], glow: glow || .1, r: rr || [0, 0, 0] })), blocks, r);
   if (kind !== 'cafe' && !DECOR[cui]) table(-2.5, 1.35);
-  if (DECOR[cui]) DECOR[cui](B, (g, c, x, y, z, s, glow, rr) => ps.push(part(g, c, { p: [x, y, z], s: s || [1, 1, 1], glow: glow || .1, r: rr || [0, 0, 0] })), blocks, C);
+  if (DECOR[cui] && !C0.goods) DECOR[cui](B, (g, c, x, y, z, s, glow, rr) => ps.push(part(g, c, { p: [x, y, z], s: s || [1, 1, 1], glow: glow || .1, r: rr || [0, 0, 0] })), blocks, C);
   // hanging lamps
   for (let i = 0; i < 4; i++) { const x = -3 + i * 2, z = i % 2 ? -.2 : -1.1; B(.03, .7, .03, dark, [x, 3.25, z]); ps.push(part(gSph(.28, 8, 6), i % 2 && kind === 'bar' ? 0x7fe9ff : C.lamp, { p: [x, 2.75, z], s: [1, kind === 'cafe' ? .7 : 1.2, 1], glow: 1.1 })); }
   // a plant, a shisa pair by the way out, and the exit mat
@@ -317,9 +319,10 @@ function buildRoom(q) {
     const mt = new T.CanvasTexture(mv); mt.minFilter = T.LinearFilter; IN.menu = new T.Mesh(new T.PlaneGeometry(4.0, .78), new T.MeshBasicMaterial({ map: mt })); IN.menu.position.set(-1.75, 3.14, -3.16); inScene.add(IN.menu);
   }
   if (!IN.chef) {
-    IN.chef = makeIslander(3, 5); const hat = new T.Mesh(merge([part(gCyl(.3, .26, .36, 10), 0xffffff, { p: [0, .46, 0], glow: .3 }), part(gSph(.33, 8, 6), 0xffffff, { p: [0, .72, 0], s: [1, .6, 1], glow: .3 })]), objMat); hat.frustumCulled = false; hat.scale.setScalar(.70); hat.position.y = -.06; IN.chef.userData.parts.head.add(hat);
+    IN.chef = makeIslander(3, 5); const hat = new T.Mesh(merge([part(gCyl(.3, .26, .36, 10), 0xffffff, { p: [0, .46, 0], glow: .3 }), part(gSph(.33, 8, 6), 0xffffff, { p: [0, .72, 0], s: [1, .6, 1], glow: .3 })]), objMat); hat.frustumCulled = false; hat.scale.setScalar(.70); hat.position.y = -.06; IN.chef.userData.parts.head.add(hat); IN.hat = hat;
     IN.chef.position.set(-1.6, 0, -2.72); IN.chef.rotation.y = Math.PI; IN.chef.scale.setScalar(1);
   }
+  IN.hat.visible = !(SHOP[q.kind] || {}).goods;
   if (KONB[q.kind]) { IN.chef.position.set(3.5, 0, -.1); IN.chef.rotation.y = Math.PI / 2; } else if (q.kind === 'arcade') { IN.chef.position.set(-3.25, 0, 1.6); IN.chef.rotation.y = -Math.PI / 2; } else { IN.chef.position.set(-1.6, 0, -2.72); IN.chef.rotation.y = Math.PI; }      // behind the counter, or behind the prize desk
   inScene.add(IN.chef); return R;
 }
@@ -335,12 +338,12 @@ function enterShop(q) {
 function leaveShop() {
   if (!INSIDE || IN.busy) return; const q = INSIDE.q, f = $('#fade'); IN.busy = true; closeModal(); f.textContent = 'Nifē dēbiru!'; f.classList.add('on');
   setTimeout(() => {
-    INSIDE = null; scene.add(me); me.scale.setScalar(PS); if (IN.bubble) { IN.bubble.removeFromParent(); IN.bubbleT = 0; } P.x = q.dx; P.z = q.dz; P.h = q.nh; P.speed = 0; P.air = false; P.jy = 0; P.gh = groundAt(P.x, P.z); P.y = P.gh; cam.yaw = P.h + 2.5; cam.pitch = .22; cam.lastDrag = tNow; IN.busy = false;
+    INSIDE = null; scene.add(me); me.scale.setScalar(PS); if (IN.bubble) { IN.bubble.removeFromParent(); IN.bubbleT = 0; } P.x = q.dx; P.z = q.dz; P.h = q.nh; P.speed = 0; P.air = false; P.jy = 0; if (q.fl !== undefined) P.y = q.fl; P.gh = groundAt(P.x, P.z); P.y = P.gh; cam.yaw = P.h + 2.5; cam.pitch = .22; cam.lastDrag = tNow; IN.busy = false;
     setTimeout(() => f.classList.remove('on'), 150);
   }, 300);
 }
 function insideAction() {
-  const I = INSIDE; if (I.q.kind === 'arcade') { const a = arcadeSpot(I.x, I.z); if (a) return a; } else if (KONB[I.q.kind]) { const a = konbiniSpot(I.x, I.z); if (a) return a; } else if (I.z < -.2 && I.x < 1.4) return { label: 'Order at the counter', fn: () => openShop(I.q) };
+  const I = INSIDE; if (I.q.kind === 'arcade') { const a = arcadeSpot(I.x, I.z); if (a) return a; } else if (KONB[I.q.kind]) { const a = konbiniSpot(I.x, I.z); if (a) return a; } else if (I.z < -.2 && I.x < 1.4) return SHOP[I.q.kind].goods ? { label: 'Look through the shop', fn: () => openGoods(I.q) } : { label: 'Order at the counter', fn: () => openShop(I.q) };
   return { label: 'Leave ' + (I.q.full.length > 16 ? 'this place' : I.q.full), fn: leaveShop };
 }
 function insideStep(dt, ix, iy) {

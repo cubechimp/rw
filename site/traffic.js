@@ -1,6 +1,6 @@
 /* Ryukyu World: kei cars on the real roads and people walking beside them. Scenery only: each player sees their own traffic. */
 'use strict';
-const CAR_N = MOBILE ? 8 : 16, PED_N = MOBILE ? 12 : 26;
+const CAR_N = MOBILE ? 8 : 16, PED_N = MOBILE ? 16 : 40;
 const CAR_COL = [[1, 1, 1], [.84, .86, .9], [1, .92, .58], [.68, .93, .84], [1, .74, .85], [.6, .8, 1], [.22, .24, .3], [.95, .46, .4]];
 function catGeo(a, b) {      // two merged geometries into one
   const g = new T.BufferGeometry();
@@ -20,11 +20,11 @@ for (let i = 0; i < PED_N; i++) TRAFFIC.peds.push({ car: false, r: null, wait: M
 function tileRoads(t) {      // the road centre lines of a tile with their lengths, worked out once
   if (t.rd) return t.rd; const out = [];
   for (const r of t.roads || []) {
-    const n = r.pts.length / 2; if (r.w < 4 || n < 2) continue; const cum = new Float32Array(n); let L = 0;
+    const n = r.pts.length / 2; if (r.w < 4 || n < 2 || townLane(t, r.pts, n)) continue; const cum = new Float32Array(n); let L = 0;
     for (let i = 1; i < n; i++) { L += Math.hypot(r.pts[i * 2] - r.pts[i * 2 - 2], r.pts[i * 2 + 1] - r.pts[i * 2 - 1]); cum[i] = L; }
     if (L > 20) out.push({ w: r.w, pts: r.pts, cum, L, n, t });
   }
-  return (t.rd = out);
+  townRoads(t, out); return (t.rd = out);
 }
 function roadAt(r, s, o) {      // point and direction at distance s along a road, in tile coordinates
   s = clamp(s, 0, r.L); let i = 1; while (i < r.n - 1 && r.cum[i] < s) i++;
@@ -39,7 +39,7 @@ function roadNext(e) {      // at the end of a line: carry on along whichever ro
     const lx0 = r.pts[end * 2], lz0 = r.pts[end * 2 + 1]; if ((dx < 0 && lx0 > 8) || (dx > 0 && lx0 < S - 8) || (dz < 0 && lz0 > 8) || (dz > 0 && lz0 < S - 8)) continue;
     const t = NAHA.tiles.get('pref:' + (r.t.tx + dx) + '_' + (r.t.tz + dz)); if (!t || t.state !== 3 || !t.roads) continue;
     const lx = wx - t.tx * S, lz = wz - t.tz * S;
-    for (const q of tileRoads(t)) { if (q === r) continue; const m = q.n - 1;
+    for (const q of tileRoads(t)) { if (q === r || e.car && q.w < 4) continue; const m = q.n - 1;
       if (Math.hypot(q.pts[0] - lx, q.pts[1] - lz) < 7) opts.push([q, 1]); else if (Math.hypot(q.pts[m * 2] - lx, q.pts[m * 2 + 1] - lz) < 7) opts.push([q, -1]); }
   }
   if (opts.length) { const o = opts[Math.floor(Math.random() * opts.length)]; e.r = o[0]; e.dir = o[1]; e.s = o[1] > 0 ? 0 : o[0].L; }
@@ -51,7 +51,7 @@ function trafficSpawn(e, tiles) {
     const a = Math.random() * 6.283, dd = near + Math.random() * (far - near), t = NAHA.tiles.get('pref:' + Math.floor((P.x + Math.sin(a) * dd) / S) + '_' + Math.floor((P.z - Math.cos(a) * dd) / S)); if (!t || t.state !== 3 || !t.roads) continue;
     const rd = tileRoads(t); if (!rd.length) continue; const r = rd[Math.floor(Math.random() * rd.length)]; if (e.car ? r.w < 4.5 : r.w > 14) continue;
     const s = Math.random() * r.L, p = roadAt(r, s, _ra), wx = t.tx * S + p.x, wz = t.tz * S + p.z, d = Math.hypot(wx - P.x, wz - P.z);
-    if (d < near || d > far || heightAt(wx, wz) < .4) continue;
+    if (d < near || d > far || heightAt(wx, wz) < .4 || e.car && carFree() && onKokusai(wx, wz, 12)) continue;
     e.r = r; e.s = s; e.dir = Math.random() < .5 ? 1 : -1; e.v = 0; e.h = null; e.ph = Math.random() * 6; e.side = Math.random() < .5 ? 1 : -1; e.chk = Math.random() * .5; e.size = .82 + Math.random() * .3; e.truck = Math.random() < .25;
     e.top = e.car ? (r.w >= 9 ? 12.5 : r.w >= 6 ? 9.5 : 7) * (.85 + Math.random() * .3) : 1.2 + Math.random() * .8;
     e.col = e.car ? CAR_COL[Math.floor(Math.random() * CAR_COL.length)] : hex3(DATA.shirts[Math.floor(Math.random() * DATA.shirts.length)]); return;

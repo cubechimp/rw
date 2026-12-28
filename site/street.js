@@ -170,7 +170,7 @@ function streetPlan(t) {      // once per tile: where everything along its roads
   const open = []; for (const s of P_.sig) { take(s.x, s.z); open.push([s.x, s.z, 5]); } for (const e of P_.paint) if (e[5] === .45) open.push([e[0], e[1], 5.5]);
   const rank = { bus: 0, lamp: 1, stop: 2, ishi: 2, post: 3, vend: 3, mirror: 4, bench: 5 }, rails = P_.items.filter((e) => e.k === 'rail'), rest = P_.items.filter((e) => e.k !== 'rail').sort((a, b) => (rank[a.k] || 6) - (rank[b.k] || 6)).filter((e) => { if (e.k !== 'bike' && taken(e.x, e.z, 1.15)) return false; take(e.x, e.z); if (e.k === 'bus') open.push([e.x, e.z, 6]); return true; });
   P_.poles.forEach((e) => { if (taken(e.x, e.z, 1.1)) e.y = -99; else take(e.x, e.z); }); P_.trees = P_.trees.filter((e) => !taken(e.x, e.z, 1.6) && !markCovers(t.tx * S + e.x, t.tz * S + e.z)); const near = (x, z) => open.some((o) => Math.abs(o[0] - x) < o[2] && Math.hypot(o[0] - x, o[1] - z) < o[2]);
-  P_.items = rest.concat(rails.filter((e) => !near(e.x, e.z))); P_.kerb = P_.kerb.filter((e) => !open.some((o) => o[2] === 5.5 && Math.hypot(o[0] - e[0], o[1] - e[1]) < 4)); landPlan(t, P_); if (t.doors) for (const d of t.doors) doorClear(P_, d[0], d[1]); return P_;
+  P_.items = rest.concat(rails.filter((e) => !near(e.x, e.z))); P_.kerb = P_.kerb.filter((e) => !open.some((o) => o[2] === 5.5 && Math.hypot(o[0] - e[0], o[1] - e[1]) < 4)); landPlan(t, P_); townTrees(t, P_); if (t.doors) for (const d of t.doors) doorClear(P_, d[0], d[1]); return P_;
 }
 const LEAF = [[.24, .55, .30], [.33, .64, .32], [.20, .48, .34], [.42, .68, .30], [.28, .58, .24]];
 
@@ -178,7 +178,7 @@ const LEAF = [[.24, .55, .30], [.33, .64, .32], [.20, .48, .34], [.42, .68, .30]
 function besides(t, f, fi) {
   const out = [], W = f.walls || [], R = (k) => hash(t.tx * 211 + fi * 3, t.tz * 89, 160 + k), S = NAHA.size, x0 = t.tx * S, z0 = t.tz * S, pt = t.set === 'pref' ? t : NAHA.tiles.get('pref:' + t.key); if (!W.length || f.hut) return out;
   const front = W.find((w) => w && w.cls === 3 && !w.upper), side = W.find((w) => w && w.cls === 2 && !w.upper), pal = CAR_COL[Math.floor(R(0) * 8)];
-  const put = (k, w, u, d, ry, tint, sx) => { const x = w.ax + w.ux * u + w.nx * d, z = w.az + w.uz * u + w.nz * d; if (d > .6 && (nahaBlocked(x0 + x, z0 + z, w.base + 1) || (pt && pt.roads && onRoad(pt, x, z, k === 'pcar' ? .9 : -.1)))) return; out.push([k, x0 + x, z0 + z, Math.atan2(w.nx, w.nz) + (ry || 0), tint || null, sx || 1]); };
+  const put = (k, w, u, d, ry, tint, sx) => { const x = w.ax + w.ux * u + w.nx * d, z = w.az + w.uz * u + w.nz * d; if ((k === 'pcar' || k === 'scoot') && townPaved(x0 + x, z0 + z)) return; if (d > .6 && (nahaBlocked(x0 + x, z0 + z, w.base + 1) || (pt && pt.roads && onRoad(pt, x, z, k === 'pcar' ? .9 : -.1)))) return; out.push([k, x0 + x, z0 + z, Math.atan2(w.nx, w.nz) + (ry || 0), tint || null, sx || 1]); };
   if (f.bays) for (let i = 0; i < f.bays.length; i++) if (R(20 + i) < .6) out.push(['pcar', x0 + f.bays[i][0], z0 + f.bays[i][1], Math.atan2(f.box.ux, f.box.uz) + (R(30 + i) < .5 ? 1.5708 : -1.5708), CAR_COL[Math.floor(R(40 + i) * 8)], 1]);
   if (side && side.L > 2.4) { if (R(1) < .7) put('ac', side, .9, .05); if (R(2) < .5 && side.L > 4) put('lpg', side, 2.4, .05); if (R(3) < .25 && side.L > 7) put('ac', side, side.L - 1.2, .05); }
   if (front) {
