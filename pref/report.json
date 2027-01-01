@@ -1,0 +1,43 @@
+{
+ "height_estimated": 236647,
+ "buildings": 242257,
+ "buildings_with_class": 15929,
+ "skipped_in_naha": 56346,
+ "height_from_floors": 5512,
+ "height_recorded": 98,
+ "road_km": 22413,
+ "places_with_address": 52213,
+ "places_with_phone": 36064,
+ "food_places_with_website": 6236,
+ "places": 53085,
+ "places_low_confidence": 2893,
+ "street_objects": 33784,
+ "height_from_naha_statistics": 236647,
+ "roofs_coloured": 291623,
+ "green_tiles": 1303,
+ "tree_cells": 1081528,
+ "naha_classes": 4044,
+ "rail_lines": 30,
+ "rail_stations": 82,
+ "tiles": 4292,
+ "bundles": 116,
+ "megabytes": 30.2,
+ "regions": {
+  "okinawa": {
+   "buildings": 180136,
+   "places": 45516
+  },
+  "miyako": {
+   "buildings": 32863,
+   "places": 2890
+  },
+  "yaeyama": {
+   "buildings": 27685,
+   "places": 4567
+  },
+  "daito": {
+   "buildings": 1573,
+   "places": 112
+  }
+ }
+}

@@ -1,0 +1,95 @@
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 3546 rows [00:01, 3134.34 rows/s]Downloading: 97235 rows [00:01, 105431.36 rows/s]Downloading: 184315 rows [00:01, 205272.62 rows/s]Downloading: 237625 rows [00:01, 165443.44 rows/s]
+State saved to work/okinawa_building.parquet.state
+okinawa buildings 237625
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 2179 rows [00:00, 2782.38 rows/s]Downloading: 51745 rows [00:00, 73840.49 rows/s]Downloading: 92379 rows [00:01, 100602.51 rows/s]Downloading: 120544 rows [00:01, 101290.98 rows/s]Downloading: 146682 rows [00:01, 94057.53 rows/s] 
+State saved to work/okinawa_segment.parquet.state
+okinawa segments 146682
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 1 rows [00:01,  1.14s/ rows]Downloading: 8066 rows [00:01, 8220.46 rows/s]Downloading: 40875 rows [00:01, 48614.70 rows/s]Downloading: 48112 rows [00:01, 32971.35 rows/s]
+State saved to work/okinawa_place.parquet.state
+okinawa places 48112
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 1 rows [00:01,  1.29s/ rows]Downloading: 48388 rows [00:01, 35058.74 rows/s]
+State saved to work/okinawa_infrastructure.parquet.state
+okinawa infrastructure 48388
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 16202 rows [00:00, 29032.72 rows/s]Downloading: 33150 rows [00:00, 56951.23 rows/s]
+State saved to work/miyako_building.parquet.state
+miyako buildings 33150
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 4888 rows [00:01, 3987.25 rows/s]Downloading: 14525 rows [00:01, 11585.86 rows/s]
+State saved to work/miyako_segment.parquet.state
+miyako segments 14525
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 612 rows [00:01, 563.49 rows/s]Downloading: 3007 rows [00:01, 2730.84 rows/s]
+State saved to work/miyako_place.parquet.state
+miyako places 3007
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 1 rows [00:01,  1.27s/ rows]Downloading: 659 rows [00:01, 513.35 rows/s]
+State saved to work/miyako_infrastructure.parquet.state
+miyako infrastructure 659
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 1260 rows [00:01, 1007.80 rows/s]Downloading: 7712 rows [00:01, 7205.05 rows/s]Downloading: 27922 rows [00:01, 19565.74 rows/s]
+State saved to work/yaeyama_building.parquet.state
+yaeyama buildings 27922
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 12314 rows [00:01, 9803.89 rows/s]Downloading: 12315 rows [00:01, 9758.87 rows/s]
+State saved to work/yaeyama_segment.parquet.state
+yaeyama segments 12315
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 113 rows [00:01, 96.99 rows/s]Downloading: 4745 rows [00:01, 3996.94 rows/s]
+State saved to work/yaeyama_place.parquet.state
+yaeyama places 4745
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 1 rows [00:01,  1.28s/ rows]Downloading: 2273 rows [00:01, 1750.49 rows/s]
+State saved to work/yaeyama_infrastructure.parquet.state
+yaeyama infrastructure 2273
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 1580 rows [00:00, 2573.26 rows/s]Downloading: 1580 rows [00:00, 2557.77 rows/s]
+State saved to work/daito_building.parquet.state
+daito buildings 1580
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 1 rows [00:01,  1.34s/ rows]Downloading: 809 rows [00:01, 598.17 rows/s]
+State saved to work/daito_segment.parquet.state
+daito segments 809
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 114 rows [00:00, 206.57 rows/s]Downloading: 114 rows [00:00, 204.12 rows/s]
+State saved to work/daito_place.parquet.state
+daito places 114
+Downloading: 0 rows [00:00, ? rows/s]Downloading: 1 rows [00:01,  1.15s/ rows]Downloading: 276 rows [00:01, 238.83 rows/s]
+State saved to work/daito_infrastructure.parquet.state
+daito infrastructure 276
+kinds of kitchen [('japanese_restaurant', 4392), ('bar', 2408), ('cafe', 1587), ('restaurant', 1568), ('grocery_store', 768), ('sake_bar', 578), ('coffee_shop', 516), ('ramen_restaurant', 505), ('bakery', 409), ('fast_food_restaurant', 343), ('barbecue_restaurant', 304), ('italian_restaurant', 286), ('steakhouse', 278), ('sushi_restaurant', 272), ('chinese_restaurant', 226), ('dessert_shop', 216), ('delicatessen', 212), ('food_and_drink', 167), ('seafood_restaurant', 151), ('burger_restaurant', 148), ('ice_cream_shop', 142), ('pizza_restaurant', 113), ('candy_store', 105), ('lounge', 105), ('asian_restaurant', 102), ('liquor_store', 101), ('french_restaurant', 98), ('food_and_beverage_store', 84), ('smoothie_juice_bar', 84), ('taco_restaurant', 80), ('korean_restaurant', 77), ('fishmonger', 75), ('cocktail_bar', 73), ('diner', 72), ('pub', 70), ('chicken_restaurant', 68), ('comfort_food_restaurant', 67), ('bar_and_grill_restaurant', 67), ('cafeteria', 52), ('wine_bar', 49), ('indian_restaurant', 48), ('food_truck_stand', 47), ('american_restaurant', 47), ('thai_restaurant', 47), ('beer_bar', 45), ('donut_shop', 45), ('mexican_restaurant', 45), ('produce_store', 42), ('breakfast_and_brunch_restaurant', 39), ('buffet_restaurant', 39), ('brewery', 38), ('health_food_store', 33), ('butcher_shop', 32), ('sandwich_shop', 31), ('seafood_market', 27), ('theme_restaurant', 26), ('internet_cafe', 26), ('hookah_bar', 25), ('speakeasy', 24), ('food_court', 23), ('sports_bar', 20), ('hotel_bar', 19), ('bistro', 19), ('vietnamese_restaurant', 18), ('gay_bar', 17), ('vegetarian_restaurant', 17), ('dumpling_restaurant', 16), ('hawaiian_restaurant', 15), ('taiwanese_restaurant', 15), ('food_delivery_service', 15), ('soul_food', 15), ('shaved_ice_shop', 15), ('gelato_shop', 14), ('specialty_foods_store', 14), ('food_service', 13), ('brazilian_restaurant', 13), ('chocolatier', 13), ('soup_restaurant', 12), ('nepalese_restaurant', 12), ('bagel_shop', 12), ('spanish_restaurant', 11), ('gastropub', 11), ('airport_lounge', 10), ('chicken_wings_restaurant', 10), ('tobacco_shop', 10), ('tapas_bar', 10), ('dim_sum_restaurant', 9), ('european_restaurant', 9), ('organic_grocery_store', 8), ('hot_dog_restaurant', 7), ('whiskey_bar', 7), ('cupcake_shop', 6), ('vegan_restaurant', 6), ('irish_pub', 6), ('asian_fusion_restaurant', 6), ('jamaican_restaurant', 6), ('filipino_restaurant', 6), ('mediterranean_restaurant', 5), ('southern_american_restaurant', 5), ('poke_restaurant', 5), ('beer_wine_spirits_store', 4), ('cheese_shop', 4), ('pancake_house', 4), ('turkish_restaurant', 3), ('salad_bar', 3), ('imported_food_store', 3), ('sichuan_restaurant', 3), ('dive_bar', 3), ('frozen_yogurt_shop', 3), ('cajun_and_creole_restaurant', 3), ('greek_restaurant', 3), ('sri_lankan_restaurant', 3), ('animal_cafe', 2), ('cat_cafe', 2), ('live_and_raw_food_restaurant', 2), ('coffee_roastery', 2), ('fondue_restaurant', 2), ('burmese_restaurant', 2), ('argentine_restaurant', 2), ('herb_and_spice_store', 2)]
+infrastructure classes [('crossing', 9257), ('parking', 8829), ('bridge', 4362), ('traffic_signals', 4241), ('wall', 3511), ('bus_stop', 2817), ('street_lamp', 2466), ('hedge', 2312), ('power_tower', 1142), ('retaining_wall', 1072), ('kerb', 899), ('fence', 745), ('vending_machine', 741), ('information', 696), ('stop', 661), ('toilets', 644), ('gate', 563), ('taxiway', 524), ('power_pole', 517), ('bench', 491), ('breakwater', 424), ('parking_space', 383), ('viewpoint', 368), ('bicycle_rental', 336), ('storage_tank', 334), ('generator', 323), ('pier', 239), ('bollard', 192), ('post_box', 168), ('minor_line', 151), ('artwork', 123), ('atm', 113), ('power_line', 107), ('bicycle_parking', 105), ('communication_tower', 101), ('apron', 99), ('parking_entrance', 96), ('stop_position', 93), ('dam', 88), ('helipad', 83), ('block', 70), ('drinking_water', 67), ('ferry_terminal', 65), ('substation', 60), ('fire_hydrant', 58), ('waste_basket', 49), ('barrier', 46), ('motorway_junction', 44), ('platform', 40), ('motorcycle_parking', 36), ('plant', 36), ('airport_gate', 34), ('cycle_barrier', 33), ('guard_rail', 31), ('runway', 30), ('lift_gate', 24), ('toll_booth', 24), ('lighting', 24), ('railway_station', 23), ('chain', 23), ('utility_pole', 23), ('bus_station', 21), ('manhole', 21), ('recycling', 19), ('charging_station', 18), ('observation', 18), ('pipeline', 18), ('airport', 15), ('water_tower', 14), ('bridge_support', 13), ('entrance', 13), ('boardwalk', 12), ('communication_line', 11), ('fountain', 10), ('cable', 10), ('camp_site', 9), ('viaduct', 9), ('border_control', 9), ('cattle_grid', 9), ('stopway', 8)]
+photo tiles needed 12778
+photo {'cached': 12778} 1 s
+{
+ "height_estimated": 236647,
+ "buildings": 242257,
+ "buildings_with_class": 15929,
+ "skipped_in_naha": 56346,
+ "height_from_floors": 5512,
+ "height_recorded": 98,
+ "road_km": 22413,
+ "places_with_address": 52213,
+ "places_with_phone": 36064,
+ "food_places_with_website": 6236,
+ "places": 53085,
+ "places_low_confidence": 2893,
+ "street_objects": 33784,
+ "height_from_naha_statistics": 236647,
+ "roofs_coloured": 291623,
+ "green_tiles": 1303,
+ "tree_cells": 1081528,
+ "naha_classes": 4044,
+ "rail_lines": 30,
+ "rail_stations": 82,
+ "tiles": 4292,
+ "bundles": 116,
+ "megabytes": 30.2,
+ "regions": {
+  "okinawa": {
+   "buildings": 180136,
+   "places": 45516
+  },
+  "miyako": {
+   "buildings": 32863,
+   "places": 2890
+  },
+  "yaeyama": {
+   "buildings": 27685,
+   "places": 4567
+  },
+  "daito": {
+   "buildings": 1573,
+   "places": 112
+  }
+ }
+}
